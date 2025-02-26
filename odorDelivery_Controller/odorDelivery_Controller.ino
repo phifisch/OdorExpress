@@ -9,7 +9,7 @@
 #define CMD_BUFFER_SIZE 65
 #define MAX_VALVES_PER_CMD 16
 
-#define DEBUG  //comment out for production
+// #define DEBUG  //comment out for production
 
 #include <Wire.h>     // For I2C communication
 #include "AD5593R.h"  //Include the AD5593 Library.
@@ -30,7 +30,7 @@ uint8_t activeMFCoutPins[MAXCHANNELS];  // reserve enough space
 uint8_t activeADCpins[MAXCHANNELS];  //which ADC pin is linked to this ADC? -> MFC2ADClookup!
 
 uint8_t* ADC2MFClookup = new uint8_t[ad5593.get_numADCs()];  // device-dependent property
-uint8_t MFC2ADClookup = new uint8_t[ad5593.get_numADCs()];   // device-dependent property
+uint8_t* MFC2ADClookup = new uint8_t[ad5593.get_numADCs()];   // device-dependent property
 
 // float mfcFeedback[sizeof(activeMFCinds)/sizeof(activeMFCinds[0])][N_ADC_SAMPLES] = {0};
 uint16_t mfcFeedback[MAXCHANNELS][N_ADC_SAMPLES] = { 0 };  //use int16 for space efficiency IFF int<->float map is linear!
@@ -120,6 +120,7 @@ void loop() {
   }
 
   readallActiveADCs_new();
+
 }
 
 int sendBytes(char* command) {
@@ -183,14 +184,14 @@ void setMFC(char* command) {
         //update count
         nActiveMFCs--;
       }
-    }
+    }/*
 #ifdef DEBUG
     else {
       Serial.println("Voltage out of range (0-5V).");
     }
   } else {
     Serial.println("wrong command syntax");
-#endif
+#endif*/
   }
 }
 
@@ -265,10 +266,6 @@ void handleDigital(char* command) {
   Serial.println(leftoverPins);
   Serial.println(pinValues);
 #endif
-  // uint16_t pinValues = 0; //unnecesasry complication, plus fixating on 16 bits
-  // for (int i = 0; i<MAX_VALVES_PER_CMD; i++)
-  //   pinValues |= (pinValues[i]=='1')<<i //would have to count from the rear
-  // short pinList[MAX_VALVES_PER_CMD];
   uint8_t nPins = 0;
   short thisPin;
   while (sscanf(leftoverPins, "%d %s", &thisPin, leftoverPins) > 0) {  // >0, not ==2 , because last pin will not match " %s"
@@ -281,6 +278,7 @@ void handleDigital(char* command) {
 #endif
     nPins++;
   }
+}
 
 
 
@@ -303,7 +301,9 @@ void readallActiveADCs() {
   currVal = (currVal + 1) % (uint16_t)N_ADC_SAMPLES;
 }
 
+#ifdef DEBUG
 unsigned long samplePeriod = micros();
+#endif
 
 void readallActiveADCs_new() {
   for (uint8_t i = 0; i < nActiveMFCs; i++) {
