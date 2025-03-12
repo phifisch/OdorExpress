@@ -64,8 +64,8 @@ public:
 
   // This structure contains arrays of
   struct Read_write_values {
-    double ADCs[8];
-    double DACs[8];
+    float ADCs[8];
+    float DACs[8];
     bool GPI_reads[8];
     bool GPO_writes[8];
   };
@@ -94,7 +94,7 @@ public:
 
   // If you use an external reference voltage you should call this function. Failure to set the reference voltage,
   // or enable the internal reference will mean that any DAC/ADC function call will result in an error!
-  void set_Vref(double Vref);
+  void set_Vref(float Vref);
 
   //configures the selected channel as a DAC
   void configure_DAC(byte channel);
@@ -104,9 +104,9 @@ public:
   // if the function returns -1 if the specified channel is not an DAC,
   // if no reference voltage is specified a -2 will be returned,
   // and if the voltage exceeds the maximum allowable voltage a -3 will be returned.
-  int write_DAC(byte channel, double voltage);
+  int write_DAC(byte channel, float voltage);
 
-  void write_DACs(double* voltages);
+  void write_DACs(float* voltages);
 
   //configures the selected channel as a ADC
   void configure_ADC(byte channel);
@@ -117,10 +117,10 @@ public:
   // Reads the voltage value of a given ADC channel, returns the Voltage if the write is completed
   // if the function returns -1 if the specified channel is not an ADC,
   // and if no reference voltage is specified a -2 will be returned.
-  double read_ADC(byte channel);
+  // float read_ADC(byte channel);
+  uint16_t read_ADC(byte channel);
 
-  double* read_ADCs();
-
+  float* read_ADCs();
 
   void configure_GPI(byte channel);
   void configure_GPIs(bool* channels);
@@ -133,7 +133,7 @@ public:
 
   // additions
   uint8_t get_numADCs();
-  double convertAdc2volt(uint16_t data);
+  float convertAdc2volt(uint16_t data);
   uint16_t * read_ADC_seq(uint8_t* adcPins, uint8_t nChannels, bool repeatScan = false);
   uint16_t * readADCregister_sequenceData(uint8_t nBytes);
   uint16_t * extractAdcValue(uint16_t data);//returns array [12-bit value, ADCchannelNo]
@@ -204,7 +204,7 @@ private:
   byte _i2c_address = 0x10;
 
   //Value of the reference voltage, if none is specified then all ADC/DAC functions will throw errors
-  double _Vref = -1;
+  float _Vref = -1;
 
   //flag for 2xVref mode
   bool _ADC_2x_mode = 0;
@@ -212,7 +212,7 @@ private:
   //flag for 2xVref mode
   bool _DAC_2x_mode = 0;
 
-  double _ADC_max = -1;
+  float _ADC_max = -1;
 
-  double _DAC_max = -1;
+  float _DAC_max = -1;
 };

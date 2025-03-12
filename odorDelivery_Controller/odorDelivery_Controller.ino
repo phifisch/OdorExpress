@@ -4,8 +4,8 @@
   { 0, 1, 2, 3 }  //pins on DAC board, to be corrected, just need to put something now
 #define MFC_IN_PINS \
   { 4, 5, 6, 7 }  //pins on ADC board, idem, in the same order to link MFC devices' In/Out
-#define N_ADC_SAMPLES 700
-#define AD5593_I2C_ADDR_0 B0010000
+#define N_ADC_SAMPLES 400
+#define AD5593_I2C_ADDR_0 B00010000
 #define CMD_BUFFER_SIZE 65
 #define MAX_VALVES_PER_CMD 16
 
@@ -23,27 +23,29 @@ uint8_t mfcOutPins[] = MFC_OUT_PINS;
 uint8_t mfcInPins[] = MFC_IN_PINS;
 
 // store which and how many MFCs are active, don't assume channel No array sorted
-uint8_t nActiveMFCs = 0;  // use this as highest index for activeMFCinds as well
+uint8_t nActiveMFCs = 0;             // use this as highest index for activeMFCinds as well
 uint8_t activeMFCinds[MAXCHANNELS];  // reserve enough space
 // for adaptability (if DAC board uses different pin numbering), keep another array with DAC pins
 uint8_t activeMFCoutPins[MAXCHANNELS];  // reserve enough space
-uint8_t activeADCpins[MAXCHANNELS];  //which ADC pin is linked to this ADC? -> MFC2ADClookup!
+uint8_t activeADCpins[MAXCHANNELS];     //which ADC pin is linked to this ADC? -> MFC2ADClookup!
 
 uint8_t* ADC2MFClookup = new uint8_t[ad5593.get_numADCs()];  // device-dependent property
-uint8_t* MFC2ADClookup = new uint8_t[ad5593.get_numADCs()];   // device-dependent property
+uint8_t* MFC2ADClookup = new uint8_t[ad5593.get_numADCs()];  // device-dependent property
 
 // float mfcFeedback[sizeof(activeMFCinds)/sizeof(activeMFCinds[0])][N_ADC_SAMPLES] = {0};
 uint16_t mfcFeedback[MAXCHANNELS][N_ADC_SAMPLES] = { 0 };  //use int16 for space efficiency IFF int<->float map is linear!
 uint16_t currVal = 0;
+#ifdef DEBUG
+unsigned long samplePeriod = micros();
+#endif
 
 
 void setup() {
-  Serial.begin(115200);
+  // Serial.begin(115200);
   // Serial.begin(9600);
-  // Serial.println("in setup");
-  Serial.println("here");  //strange corruption happening with "here"
-  Serial.println(sizeof(activeMFCinds));
-  Serial.println(sizeof(activeMFCinds[0]));
+  Serial.begin(38400);
+  Serial.println("in setup");
+  // Serial.println("here");  //strange corruption happening with "here"
 
   // enable internal reference
   // set up DAC / ADC
@@ -62,7 +64,7 @@ void setup() {
     ad5593.write_DAC(i, 0.);
     ad5593.configure_ADC(mfcInPins[i]);
 
-    ADC2MFClookup[mfcInPins[i]] = mfcOutPins[i];
+    ADC2MFClookup[mfcInPins[i]] = i;
     // MFC2ADClookup[mfcOutPins[i]] = mfcInPins[i];
   }
 }
@@ -70,9 +72,7 @@ void setup() {
 
 void loop() {
   /* 26/02 rewritten to avoid String object, use C-style strings*/
-  // Serial.println("there");
   if (Serial.available() > 0) {
-    Serial.println(Serial.available());
     char command[CMD_BUFFER_SIZE];
     // read input from buffer and Null-terminate it
     int bytesRead = Serial.readBytesUntil('\n', command, CMD_BUFFER_SIZE - 1);  //read to first whitespace
@@ -80,23 +80,22 @@ void loop() {
       command[bytesRead] = '\0';  // Null-terminate the string
       Serial.println(command);
     }
-// String command = Serial.readStringUntil('\n');
+    // String command = Serial.readStringUntil('\n');
 
-// command[Serial.indexOf('\n')] = '\0'; // Null-terminate the string
-// char* found = strchr(command, '\n');
-// if (found == NULL)  Serial.println("no newline in string!"); //yes, there isn't
-
-// for DEBUGGING
-#ifdef DEBUG
-// char* found = strchr(command, '\0');
-// if (found == NULL)  Serial.println("no EOL in string!");
-// else {
-//   Serial.print("Found at position ");
-//   Serial.println(found - command + 1);
-// }
-#endif
-
+    // command[Serial.indexOf('\n')] = '\0'; // Null-terminate the string
+    // char* found = strchr(command, '\n');
+    // if (found == NULL)  Serial.println("no newline in string!"); //yes, there isn't
     // command.trim();  // Remove extra spaces
+
+    // for DEBUGGING
+    // #ifdef DEBUG
+    // char* found = strchr(command, '\0');
+    // if (found == NULL)  Serial.println("no EOL in string!");
+    // else {
+    //   Serial.print("Found at position ");
+    //   Serial.println(found - command + 1);
+    // }
+    // #endif
 
     // if (command.startsWith("setMFC")) {
     if (strncmp(command, "setMFC", 6) == 0) {
@@ -105,7 +104,8 @@ void loop() {
       setMFC(command);
       // } else if (command.startsWith("getMFC")) {
     } else if (strncmp(command, "getMFC", 6) == 0) {
-      getMFC(command);
+      float result = getMFC(command);
+      Serial.println(result, 4);
       // } else if (command.startsWith("setValve")) {
     } else if (strncmp(command, "setValve", 8) == 0) {
       handleDigital(command);
@@ -120,7 +120,7 @@ void loop() {
   }
 
   readallActiveADCs_new();
-
+  // readallActiveADCs();
 }
 
 int sendBytes(char* command) {
@@ -132,11 +132,11 @@ int sendBytes(char* command) {
 }
 
 void setMFC(char* command) {
-#ifdef DEBUG
+  /*#ifdef DEBUG
   Serial.println("argument received");
   Serial.print("argument is ");
   Serial.println(command);
-#endif
+#endif*/
 
   uint8_t MFCno;
   // uint8_t beforeDecimal;
@@ -155,10 +155,15 @@ void setMFC(char* command) {
     // float voltage = command.substring(9).toFloat();  // Extract voltage
     float voltage = atof(voltageStr);
 #ifdef DEBUG
-    Serial.print("set voltage: ");
-    Serial.println(voltage);
+    // Serial.print("set voltage: ");
+    // Serial.println(voltage);
 #endif
-    if (voltage >= 0 && voltage <= 5) {
+    if (MFCno >= MAXCHANNELS || MFCno < 0) {  //invalid command
+      Serial.print("requested MFCno ");
+      Serial.println(MFCno);
+      return;
+    }
+    if (voltage >= 0. && voltage <= 5.) {
       ad5593.write_DAC(MFCno, voltage);              // Output to DAC channel 0, change if needed.
       if (voltage > 0. && !_isAlreadyActive(MFCno))  // add to list of active MFCs if necessary
       {
@@ -184,14 +189,14 @@ void setMFC(char* command) {
         //update count
         nActiveMFCs--;
       }
-    }/*
+    }
 #ifdef DEBUG
     else {
       Serial.println("Voltage out of range (0-5V).");
     }
   } else {
     Serial.println("wrong command syntax");
-#endif*/
+#endif
   }
 }
 
@@ -218,11 +223,18 @@ bool _isAlreadyActive(uint8_t MFCno) {
   Serial.println(averageVoltage);
 }*/
 
-double getMFC(char* command) {
+float getMFC(char* command) {
   // uint8_t MFCno = (uint8_t)(command.substring(7, 8).toInt());
   uint8_t MFCno;
   if (sscanf(command, "getMFC %d", &MFCno) == 1) {
-// return _getMedian(MFCno); //if stored as float
+    if (MFCno >= MAXCHANNELS || MFCno < 0) 
+    {
+      return -1; //invalid command
+    }
+    if (!_isAlreadyActive(MFCno)) {
+      return -1.;  //inactive ADC
+    }
+    // return _getMedian(MFCno); //if stored as float
 #ifdef DEBUG
     Serial.println(_getMedian(MFCno));
     Serial.println(ad5593.convertAdc2volt(_getMedian((uint8_t)(MFCno & 0xFF))));
@@ -240,12 +252,18 @@ uint16_t _getMedian(uint8_t MFCno) {
   // timeCount = micros() - timeCount;
 }
 
+uint16_t _get_average(uint8_t MFCno) {
+  unsigned long sum = 0;  //I need at least 12+ceiling(log2(N_ADC_SAMPLES) bits, currently 21
+  for (int i = 0; i < N_ADC_SAMPLES; i++) {
+    sum += mfcFeedback[MFCno][i];
+  }
+  return (uint16_t)(sum / N_ADC_SAMPLES);
+}
+
 void write_all_ADCmedians() {
   Serial.println("medians of all mfcFeedback arrays: ");
   Serial.print("# active MFCs ");
   Serial.println(nActiveMFCs);
-  // Serial.print("active MFC indices: ");
-  // Serial.println(activeMFCinds);
   for (int i = 0; i < MAXCHANNELS; i++) {
     Serial.println(_getMedian(i));
     Serial.println(ad5593.convertAdc2volt(_getMedian(i)));
@@ -282,39 +300,52 @@ void handleDigital(char* command) {
 
 
 
-void readallActiveADCs() {
+void readallActiveADCs() {  // this function causes trouble, somehow locks up the serial port
   uint8_t nBytes = sizeof(uint16_t) * nActiveMFCs;
+  // uint16_t * data = new uint16_t[nBytes]; //should I reserve here, mod library and pass pointers?
   uint16_t* adcComms = ad5593.read_ADC_seq(activeADCpins, nActiveMFCs, false);  //no repeat
   // unpack data from all channels, add to arrays
-  Serial.println("new ADC read");
-  for (int i = 0; i < nActiveMFCs; i++) {
-    uint16_t* thisMFC = ad5593.extractAdcValue(adcComms[i]);  //returns array {value, channel}
 #ifdef DEBUG
-    Serial.print(adcComms[i]);
-    Serial.print("  ");
-    Serial.println(thisMFC[0]);
+  if (currVal % 150 == 0)
+    Serial.println("new ADC read");
 #endif
+  for (uint8_t i = 0; i < nActiveMFCs; i++) {
+    uint16_t* thisMFC = ad5593.extractAdcValue(adcComms[i]);  //returns array {value, channel}
     // mfcFeedback[ADC2MFClookup[thisMFC[1]]] [currVal] = ad5593.convertAdc2volt(thisMFC[0]);
     mfcFeedback[ADC2MFClookup[thisMFC[1]]][currVal] = thisMFC[0];
+#ifdef DEBUG
+    if (currVal % 200 == 0) {
+      Serial.print(adcComms[i]);
+      Serial.print("  ");
+      Serial.print(thisMFC[0]);
+      Serial.print("  ");
+      Serial.print(thisMFC[1]);
+      Serial.print("  ");
+      Serial.print(ADC2MFClookup[thisMFC[1]]);
+      Serial.print("  ");
+      Serial.println(mfcFeedback[ADC2MFClookup[thisMFC[1]]][currVal]);
+    }
+#endif
+    // delete[] thisMFC; //declared as static again
   }
+  delete[] adcComms;  // FREE THE MEMORY!!
+
   // Serial.println("end read");
   currVal = (currVal + 1) % (uint16_t)N_ADC_SAMPLES;
 }
 
-#ifdef DEBUG
-unsigned long samplePeriod = micros();
-#endif
 
 void readallActiveADCs_new() {
   for (uint8_t i = 0; i < nActiveMFCs; i++) {
-    mfcFeedback[i][currVal] = (uint16_t)(ad5593.read_ADC(mfcInPins[i]) * 4095 / 5.);
+    // mfcFeedback[i][currVal] = (uint16_t)(ad5593.read_ADC(mfcInPins[i]) * 4095 / 5.);
+    mfcFeedback[activeMFCinds[i]][currVal] = ad5593.read_ADC(activeADCpins[i]);  //fix from 04/03 (?)
   }
   currVal = (currVal + 1) % (uint16_t)N_ADC_SAMPLES;
 #ifdef DEBUG
   // get some idea about how long the cycle takes
   if (nActiveMFCs > 2 && currVal == 0) {
     unsigned long newSam = micros();
-    Serial.print("sampling period:  ");
+    Serial.print("sampling period [us]:  ");
     Serial.println((float(newSam - samplePeriod) / float(N_ADC_SAMPLES)));
     // Serial.println((newSam-samplePeriod/N_ADC_SAMPLES));
     samplePeriod = newSam;

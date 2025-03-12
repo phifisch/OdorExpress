@@ -198,7 +198,7 @@ void AD5593R::set_DAC_max_1x_Vref() {
   _DAC_2x_mode = 0;
 }
 
-void AD5593R::set_Vref(double Vref) {
+void AD5593R::set_Vref(float Vref) {
   _Vref = Vref;
   if (_ADC_2x_mode == 0) {
     _ADC_max = Vref;
@@ -246,7 +246,7 @@ void AD5593R::configure_DACs(bool* channels) {
 }
 
 
-int AD5593R::write_DAC(byte channel, double voltage) {
+int AD5593R::write_DAC(byte channel, float voltage) {
   //error checking
   if (config.DACs[channel] == 0) {
     AD5593R_PRINT("ERROR! Channel ");
@@ -319,7 +319,16 @@ void AD5593R::configure_ADCs(bool* channels) {
 }
 
 
-double AD5593R::read_ADC(byte channel) {
+/*float AD5593R::read_ADC(byte channel) {
+   
+  uint16_t databits = read_ADC(channel);
+  float data = _ADC_max * (float)(databits) / 4095;
+  AD5593R_PRINT(data);
+  AD5593R_PRINTLN(" Volts");
+  return data;
+}*/
+
+uint16_t AD5593R::read_ADC(byte channel) {
   if (config.ADCs[channel] == 0) {
     AD5593R_PRINT("ERROR! Channel ");
     AD5593R_PRINT(channel);
@@ -338,28 +347,26 @@ double AD5593R::read_ADC(byte channel) {
   Wire.write(byte(1 << channel));
   Wire.endTransmission();
 
-
   Wire.beginTransmission(_i2c_address);
   Wire.write(_ADAC_ADC_READ);
   Wire.endTransmission();
 
-  unsigned int data_bits = 0;
+  uint16_t data_bits = 0;
 
   Wire.requestFrom(int(_i2c_address), int(2), int(1));
   if (Wire.available()) data_bits = (Wire.read() & 0x0f) << 8;
   if (Wire.available()) data_bits = data_bits | Wire.read();
   if (_a0 > -1) digitalWrite(_a0, HIGH);
-  double data = _ADC_max * (data_bits) / 4095;
 
   AD5593R_PRINT("Channel ");
   AD5593R_PRINT(channel);
   AD5593R_PRINT(" reads ");
-  AD5593R_PRINT(data);
-  AD5593R_PRINTLN(" Volts");
-  return data;
+  AD5593R_PRINTLN(data_bits);
+
+  return data_bits;
 }
 
-double* AD5593R::read_ADCs() {
+float* AD5593R::read_ADCs() {
   for (size_t i = 0; i < _num_of_channels; i++) {
     if (config.ADCs[i] == 1) {
       read_ADC(i);
@@ -491,10 +498,10 @@ uint8_t AD5593R::get_numADCs(){
 }
 
 
-double AD5593R::convertAdc2volt(uint16_t data)
+float AD5593R::convertAdc2volt(uint16_t data)
 {
 	//ward against user error and consider only 12 LSBs
-	return (double)(data & 0x0FFF) / 4095.0 * 5.0;
+	return _ADC_max * (float)(data & 0x0FFF) / 4095.0;
 }
 
 
@@ -550,7 +557,7 @@ uint16_t * AD5593R::readADCregister_sequenceData(uint8_t nBytes)
 
   Wire.requestFrom(int(_i2c_address), (int)nBytes, (int)0x01);
 
-	uint16_t * data = (uint16_t)malloc(nBytes);
+  uint16_t * data = new uint16_t[nBytes]; //don't do this in function, pass buffer as param
 	for (int i = 0; i < nBytes; i+=2) {
 	  uint16_t thisData = Wire.read() << 8; // read MSB
 	  thisData |= Wire.read();
@@ -565,8 +572,14 @@ uint16_t * AD5593R::readADCregister_sequenceData(uint8_t nBytes)
 
 uint16_t * AD5593R::extractAdcValue(uint16_t data)//returns array [12-bit value, ADCchannelNo]
 {
-	uint16_t extracted[2]; // 2 values: 12-bit ADC and 3-bit ADC channel
-	extracted[0] = data & 0x0FFF; //get the 12 LSBs
+	static uint16_t extracted[2]; // 2 values: 12-bit ADC and 3-bit ADC channel
+  // uint16_t * extracted = new uint16_t[2];
+  // Serial.print(data);
+  // Serial.print("  ");
+  // Serial.print(data & 0x0fff);
+  // Serial.print("  ");
+	extracted[0] = (data & 0x0FFF); //get the 12 LSBs
+  // Serial.println(extracted[0]);
 	extracted[1] = (data & 0x7000) >>12; // get bits 12-14, interpret as small number
 	return extracted;
 }
