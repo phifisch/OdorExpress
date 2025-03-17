@@ -6,16 +6,18 @@ import os
 from OdorCommander import OdorCommander
 from sequenceFile_parser import parse_sequence_file
 
+import pdb
+
 
 class NumberMatcherApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Odour Commander")
-        self.construct_gui()
         # initialise controller to the hardware
         self.odorCommander = OdorCommander('mock')
         self._MFCoutVals = []
         self._MFCcheckPeriod = 500 # ms
+        self.construct_gui()
 
     def construct_gui(self):
          # Font scaling
@@ -49,11 +51,12 @@ class NumberMatcherApp:
             # frame.pack(pady=5)
 
             self._MFCoutVals.append(tk.StringVar(value='2.5'))
-            self._MFCoutVals.trace_add('w', lambda: self._update_MFC_cmdVolt(i))
+            self._MFCoutVals[-1].trace_add(['write'], lambda *args, MFCno=i: self._MFCout_spinbox_changed(MFCno)) #kw-argument to capture i value
+            self._MFCout_spinbox_changed_afterTimer = None
 
             # entry_in = tk.Entry(self.match_frame, width=10, font=self.default_font)
             entry_in = tk.Spinbox(self.match_frame, width=10, font=self.default_font, from_=0., to=5., 
-                                  increment=0.1, textvalue=self._MFCoutVals[i])
+                                  increment=0.1, textvariable=self._MFCoutVals[i])
             # entry_in.pack(side=tk.LEFT)
             entry_in.grid(row=i, column=0, padx=15, pady=5, sticky="ew")
 
@@ -62,7 +65,8 @@ class NumberMatcherApp:
             entry_out = tk.Entry(self.match_frame, state="readonly", font=self.default_font)
             entry_out.grid(row=i, column=1, padx=5, pady=5, sticky="ew")
 
-            enable_button = tk.Button(self.match_frame, text="Enable", command=lambda row=i: self.enable_MFC(row))
+            # enable_button = tk.Button(self.match_frame, text="Enable", command=lambda row=i: self.enable_MFC(row))
+            enable_button = tk.Button(self.match_frame, text="Enable", command=lambda *args, MFCno=i: self.enable_MFC(MFCno))  #kw-argument to capture i value
             # enable_button.pack(side=tk.LEFT)
             enable_button.grid(row=i, column=2, padx=5, pady=5, sticky="ew")
 
@@ -91,7 +95,7 @@ class NumberMatcherApp:
         self.accuracy_label.grid(row=0, column=0, sticky="w", padx=5, pady=5)
         
         self.accuracy_pct = tk.StringVar(value='5')
-        self.accuracy_pct.trace_add('w',self._update_accuracy)
+        self.accuracy_pct.trace_add(['write'], self._update_accuracy)
         self.accuracy_entry = tk.Spinbox(self.accuracy_frame, font=self.default_font, from_=0., to=100.,
                                           increment=1., textvariable=self.accuracy_pct)
         self.accuracy_entry.grid(row=0, column=1, sticky="ew", padx=5, pady=5)
@@ -157,7 +161,15 @@ class NumberMatcherApp:
 
     def _update_MFC_cmdVolt(self, MFCno):
         val = float( self._MFCoutVals[MFCno].get() )
+        # print('reveiced new voltage ',MFCno, val)
         self.odorCommander.setMFC(MFCno, float(val))
+
+    def _MFCout_spinbox_changed(self, MFCno):
+        # If a previous timer is running, cancel it
+        if self._MFCout_spinbox_changed_afterTimer is not None:
+            root.after_cancel(self._MFCout_spinbox_changed_afterTimer)
+        # Start a new timer
+        self._MFCout_spinbox_changed_afterTimer = root.after(800, lambda: self._update_MFC_cmdVolt(MFCno))  # 500 milliseconds (0.5 seconds)
 
     def update_MFC(self, MFC_index):
         row = self.rows[MFC_index]
@@ -165,7 +177,11 @@ class NumberMatcherApp:
             try:
                 in_value = float(row["entry_in"].get())
                 # For example, let's just multiply by 2 for the output
+                # print('in update_MFC, {MFC_index=}')
                 out_value = self.odorCommander.getMFC(MFC_index) # not implemented yet
+                if out_value is None:
+                    print("no response received from getMFC!")
+                    out_value = -1.
                 # out_value = in_value * 2
                 row["entry_out"].config(state="normal")
                 row["entry_out"].delete(0, tk.END)
@@ -173,6 +189,7 @@ class NumberMatcherApp:
                 row["entry_out"].config(state="readonly")
 
                 # Check if values match with a tolerance
+                # print('update_MFC: ', in_value, out_value)
                 if math.isclose(in_value, out_value, rel_tol=self.accuracy_rel, abs_tol=0.0):
                     row["canvas"].itemconfig(row["circle"], fill="green")
                 else:
