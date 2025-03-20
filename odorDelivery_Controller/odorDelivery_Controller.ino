@@ -67,6 +67,12 @@ void setup() {
     ADC2MFClookup[mfcInPins[i]] = i;
     // MFC2ADClookup[mfcOutPins[i]] = mfcInPins[i];
   }
+
+  for (int p=22; p <= 53; p++){
+    pinMode(p, OUTPUT);
+    digitalWrite(p, LOW);
+  }
+
 }
 
 
@@ -78,7 +84,20 @@ void loop() {
     int bytesRead = Serial.readBytesUntil('\n', command, CMD_BUFFER_SIZE - 1);  //read to first whitespace
     if (bytesRead > 0) {
       command[bytesRead] = '\0';  // Null-terminate the string
-      Serial.println(command);
+      // Serial.println(command); // this debugging nonsense makes reading responses much more annoying
+    }
+    if ((bytesRead >= 2) && (uint8_t(command[0]) > 253) && (uint8_t(command[1]) > 253) ){ //python serial sends FE,FE or FF,FF when opening
+      // cut the first two chars
+      for (int i=2; i<=bytesRead; i++){ //also copy \0 byte
+        command[i-2] = command[i];
+      }
+  #ifdef DEBUG
+      // Serial.println("condition matched");
+      // Serial.println(bytesRead);
+      // Serial.print("corrected command :");
+      // Serial.println(command);
+  #endif
+      // return; // causes next run of loop() (no "unknown command" printed)
     }
     // String command = Serial.readStringUntil('\n');
 
@@ -107,8 +126,8 @@ void loop() {
       float result = getMFC(command);
       Serial.println(result, 4);
       // } else if (command.startsWith("setValve")) {
-    } else if (strncmp(command, "setValve", 8) == 0) {
-      handleDigital(command);
+    } else if (strncmp(command, "setValves", 9) == 0) {
+      setValves(command);
       // } else if (command.startsWith("sendBytes")==0) {
     } else if (strncmp(command, "sendBytes", 9) == 0) {
       sendBytes(command);
@@ -141,7 +160,7 @@ void setMFC(char* command) {
   uint8_t MFCno;
   // uint8_t beforeDecimal;
   // int behindDecimal;
-  char voltageStr[5] = { '\0' };
+  char voltageStr[8] = { '\0' };
   /* command is made of string "setMFC <int index> <float voltage>" */
   // Use sscanf to parse the command
   // for (int i=0;i<15;i++){
@@ -150,13 +169,16 @@ void setMFC(char* command) {
   // }
   // if (sscanf(command, "setMFC %d.%d %d", &MFCno, &beforeDecimal, &behindDecimal) == 3) {
   if (sscanf(command, "setMFC %d %s", &MFCno, &voltageStr) == 2) {
-    // MFCno = MFCno & 0xFF;
-    // uint8_t MFCno = (uint8_t)(command.substring(7, 8).toInt());
     // float voltage = command.substring(9).toFloat();  // Extract voltage
     float voltage = atof(voltageStr);
+
 #ifdef DEBUG
-    // Serial.print("set voltage: ");
-    // Serial.println(voltage);
+    Serial.print("voltageStr:");
+    Serial.print(voltageStr);
+    Serial.print("set voltage: ");
+    Serial.print(voltage);
+    Serial.print("at MFC no: ");
+    Serial.println(MFCno);
 #endif
     if (MFCno >= MAXCHANNELS || MFCno < 0) {  //invalid command
       Serial.print("requested MFCno ");
@@ -270,7 +292,7 @@ void write_all_ADCmedians() {
   }
 }
 
-void handleDigital(char* command) {
+void setValves(char* command) {
   // String digitalValues = command.substring(8);  // Extract digital values
   // String substr = command.substring(8); // Extract digital values
 
@@ -286,16 +308,22 @@ void handleDigital(char* command) {
 #endif
   uint8_t nPins = 0;
   short thisPin;
-  while (sscanf(leftoverPins, "%d %s", &thisPin, leftoverPins) > 0) {  // >0, not ==2 , because last pin will not match " %s"
-    digitalWrite(thisPin, (pinValues[nPins] == '1'));                  //set to HIGH if value is 1
+  while (sscanf(leftoverPins, "%d,%s", &thisPin, leftoverPins) == 2) {  
+    // >0, not ==2 , because last pin will not match " %s"
+    // -->FAILS, because leftoverPins is not assigned new value anymore (never empty), endless loop
+    digitalWrite(thisPin, (pinValues[nPins] == '1'));                 //set to HIGH if value is 1
 #ifdef DEBUG
     Serial.print("Digital pin ");
     Serial.print(thisPin);
     Serial.print(" is set to ");
     Serial.println(pinValues[nPins] == '1');
+    // Serial.println(leftoverPins);
 #endif
     nPins++;
   }
+  // take care of last pin, thisPin has already been assigned by sscanf
+  digitalWrite(thisPin, (pinValues[nPins] == '1'));
+
 }
 
 
