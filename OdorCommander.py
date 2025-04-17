@@ -3,8 +3,6 @@ import serial.tools.list_ports
 import time
 from collections.abc import Iterable
 
-import pdb
-
 class NotConnectedError(Exception):
     pass
 
@@ -43,6 +41,8 @@ class OdorCommander():
     def _guess_Arduino_port(self):
         po = serial.tools.list_ports.comports()
         arduport = tuple(filter(lambda p: 'Arduino' in p.manufacturer , po))
+        if len(arduport) == 0:
+            raise NotConnectedError('no Arduino detected')
         return arduport[0].device
     
     def defineSet(self, name: str, valves: Iterable ):
