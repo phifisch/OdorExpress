@@ -14,7 +14,8 @@ class NumberMatcherApp:
         self.root = root
         self.root.title("Odour Commander")
         # initialise controller to the hardware
-        self.odorCommander = OdorCommander('mock')
+        # self.odorCommander = OdorCommander('mock')
+        self.odorCommander = OdorCommander()
         self._MFCoutVals = []
         self._MFCcheckPeriod = 500 # ms
         self.construct_gui()

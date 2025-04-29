@@ -2,13 +2,18 @@ from OdorCommander import OdorCommander
 import time
 
 # mapping the descriptions like d0.0, d0.1 etc to Arduino pins
-# > probably will change the pins in DEFINESET eventually
-PIN_MAP = dict(zip( (ch//8+float(ch%8)/10 for ch in range(12+6+2+100)), range(40,60+100) )) #or something like that
+# -> it's better to set the pins correctly in DEFINESET, but this helps with quick compatibility
+PIN_MAP = dict(zip( (0.+float(ch%8)/10 for ch in range(6)), range(23,34,2) )) # odor channels 1-6
+PIN_MAP |= dict(zip( (1.+float(ch%8)/10 for ch in range(6)), range(22,34,2) )) # block valves channels 1'-6'
+PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(40,36,-2) )) # odor channels 7-8
+PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(39,36,-2) )) # block valves channels 7'-8'
+PIN_MAP |= dict( zip( (2.+float(ch%8)/10 for ch in range(6)), range(53,46,-1) )) # fast valves 1-6 (yes, count down)
+
 
 pinSets = {}
 
 class Routine():
-    """clunky, non-pythonic way of doing things, but this calss has two ways of 
+    """clunky, non-pythonic way of doing things, but this class has two ways of 
     delivering its functional content:
     - call it like a function or call the .run() method
     - use it as an iterator, where it will also tell you what it is currently doing

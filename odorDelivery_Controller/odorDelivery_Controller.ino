@@ -68,11 +68,10 @@ void setup() {
     // MFC2ADClookup[mfcOutPins[i]] = mfcInPins[i];
   }
 
-  for (int p=22; p <= 53; p++){
+  for (int p = 22; p <= 53; p++) {
     pinMode(p, OUTPUT);
     digitalWrite(p, LOW);
   }
-
 }
 
 
@@ -86,17 +85,17 @@ void loop() {
       command[bytesRead] = '\0';  // Null-terminate the string
       // Serial.println(command); // this debugging nonsense makes reading responses much more annoying
     }
-    if ((bytesRead >= 2) && (uint8_t(command[0]) > 253) && (uint8_t(command[1]) > 253) ){ //python serial sends FE,FE or FF,FF when opening
+    if ((bytesRead >= 2) && (uint8_t(command[0]) > 253) && (uint8_t(command[1]) > 253)) {  //python serial sends FE,FE or FF,FF when opening
       // cut the first two chars
-      for (int i=2; i<=bytesRead; i++){ //also copy \0 byte
-        command[i-2] = command[i];
+      for (int i = 2; i <= bytesRead; i++) {  //also copy \0 byte
+        command[i - 2] = command[i];
       }
-  #ifdef DEBUG
+#ifdef DEBUG
       // Serial.println("condition matched");
       // Serial.println(bytesRead);
       // Serial.print("corrected command :");
       // Serial.println(command);
-  #endif
+#endif
       // return; // causes next run of loop() (no "unknown command" printed)
     }
     // String command = Serial.readStringUntil('\n');
@@ -249,9 +248,8 @@ float getMFC(char* command) {
   // uint8_t MFCno = (uint8_t)(command.substring(7, 8).toInt());
   uint8_t MFCno;
   if (sscanf(command, "getMFC %d", &MFCno) == 1) {
-    if (MFCno >= MAXCHANNELS || MFCno < 0) 
-    {
-      return -1; //invalid command
+    if (MFCno >= MAXCHANNELS || MFCno < 0) {
+      return -1;  //invalid command
     }
     if (!_isAlreadyActive(MFCno)) {
       return -1.;  //inactive ADC
@@ -308,10 +306,10 @@ void setValves(char* command) {
 #endif
   uint8_t nPins = 0;
   short thisPin;
-  while (sscanf(leftoverPins, "%d,%s", &thisPin, leftoverPins) == 2) {  
+  while (sscanf(leftoverPins, "%d,%s", &thisPin, leftoverPins) == 2) {
     // >0, not ==2 , because last pin will not match " %s"
     // -->FAILS, because leftoverPins is not assigned new value anymore (never empty), endless loop
-    digitalWrite(thisPin, (pinValues[nPins] == '1'));                 //set to HIGH if value is 1
+    digitalWrite(thisPin, (pinValues[nPins] == '1'));  //set to HIGH if value is 1
 #ifdef DEBUG
     Serial.print("Digital pin ");
     Serial.print(thisPin);
@@ -323,7 +321,6 @@ void setValves(char* command) {
   }
   // take care of last pin, thisPin has already been assigned by sscanf
   digitalWrite(thisPin, (pinValues[nPins] == '1'));
-
 }
 
 
