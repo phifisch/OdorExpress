@@ -150,6 +150,8 @@ def parse_sequence_file(sequenceFile, odoComm=None ):
                     elif args[1] == 'out': # is a direct pin out command
                         cmd = lambda : odoComm.valveCommand([int(val) for val in args[3:]], pins=pinSets[args[2]])     # implementation pending
                         newSub.add_step(cmd)
+                    elif args[1] == 'analog':
+                        cmd = odoComm.setAnalogOut(pinSets[args[2]], float(args[3]))
                     
                     # get next non-commented line
                     line = next(sf) # Reader object deals with comments

@@ -87,6 +87,10 @@ class OdorCommander():
         with self:
             self.serob.write(f'setMFC {int(MFCno)} {float(val):.3f}\n'.encode())
     
+    def setAnalogOut(self, pinNo: int, volt: float):
+        with self:
+            self.serob.write(f'analogOut {int(pinNo)} {float(volt):.3f}\n'.encode())
+
     # context manager causes problems because opening connection sends 0xfe,0xfe bytes that Arduino doesn't handle
     def __enter__(self):
         if not self.serob.is_open:

@@ -8,6 +8,9 @@
 #define AD5593_I2C_ADDR_0 B00010000
 #define CMD_BUFFER_SIZE 65
 #define MAX_VALVES_PER_CMD 16
+#define MAX_PWM_VAL 255
+#define ANALOG_OUT_PIN_1 2
+#define ANALOG_OUT_PIN_2 3
 
 // #define DEBUG  //comment out for production
 
@@ -72,6 +75,10 @@ void setup() {
     pinMode(p, OUTPUT);
     digitalWrite(p, LOW);
   }
+
+  // set analog output pins
+  pinMode(ANALOG_OUT_PIN_1, OUTPUT);
+  pinMode(ANALOG_OUT_PIN_2, OUTPUT);
 }
 
 
@@ -132,7 +139,10 @@ void loop() {
       sendBytes(command);
     } else if (strncmp(command, "writeAll", 8) == 0) {
       write_all_ADCmedians();
-    } else {
+    } else if (strncmp(command, "analogOut",9)){
+      setAnalogOut(command);
+    }
+    else {
       Serial.println("Unknown command.");
     }
   }
@@ -323,6 +333,18 @@ void setValves(char* command) {
   digitalWrite(thisPin, (pinValues[nPins] == '1'));
 }
 
+
+void setAnalogOut(char* command) {
+  uint8_t pinNo;
+  char voltageStr[8] = { '\0' };
+  /* command is made of string "analogOut <int index> <float voltage>" */
+  if (sscanf(command, "setMFC %d %s", &pinNo, &voltageStr) == 2) {
+    // float voltage = command.substring(9).toFloat();  // Extract voltage
+    float voltage = atof(voltageStr);
+    int pwmVal = (int)(voltage / 5. + MAX_PWM_VAL);
+    analogWrite(pinNo, brightness);
+  }
+}
 
 
 void readallActiveADCs() {  // this function causes trouble, somehow locks up the serial port
