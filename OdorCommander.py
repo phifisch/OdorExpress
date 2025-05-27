@@ -6,6 +6,8 @@ from collections.abc import Iterable
 class NotConnectedError(Exception):
     pass
 
+class InvalidCommandException(Exception):
+    pass
 
 class OdorCommander():
     _instance = None
@@ -87,9 +89,17 @@ class OdorCommander():
         with self:
             self.serob.write(f'setMFC {int(MFCno)} {float(val):.3f}\n'.encode())
     
-    def setAnalogOut(self, pinNo: int, volt: float):
+    #def setAnalogOut(self, pinNo: (int,Iterable), volt: (float,Iterable)):
+    def setAnalogOut(self, pinNo, volt):
+        if not isinstance(pinNo, Iterable):
+            pinNo = [pinNo]
+        if not isinstance(volt, Iterable):
+            volt = [volt]
+        if not len(pinNo)==len(volt):
+            raise InvalidCommandException("number of pins and volts don't match")
         with self:
-            self.serob.write(f'analogOut {int(pinNo)} {float(volt):.3f}\n'.encode())
+            for i in range(len(pinNo)):
+                self.serob.write(f'analogOut {int(pinNo[i])} {float(volt[i]):.3f}\n'.encode())
 
     # context manager causes problems because opening connection sends 0xfe,0xfe bytes that Arduino doesn't handle
     def __enter__(self):

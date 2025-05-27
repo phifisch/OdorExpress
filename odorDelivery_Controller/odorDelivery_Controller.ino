@@ -139,7 +139,7 @@ void loop() {
       sendBytes(command);
     } else if (strncmp(command, "writeAll", 8) == 0) {
       write_all_ADCmedians();
-    } else if (strncmp(command, "analogOut",9)){
+    } else if (strncmp(command, "analogOut",9) == 0){
       setAnalogOut(command);
     }
     else {
@@ -337,12 +337,19 @@ void setValves(char* command) {
 void setAnalogOut(char* command) {
   uint8_t pinNo;
   char voltageStr[8] = { '\0' };
+  Serial.println(command);
+  Serial.println(sscanf(command, "analogOut %d %s", &pinNo, &voltageStr));
   /* command is made of string "analogOut <int index> <float voltage>" */
-  if (sscanf(command, "setMFC %d %s", &pinNo, &voltageStr) == 2) {
+  if (sscanf(command, "analogOut %d %s", &pinNo, &voltageStr) == 2) {
     // float voltage = command.substring(9).toFloat();  // Extract voltage
     float voltage = atof(voltageStr);
-    int pwmVal = (int)(voltage / 5. + MAX_PWM_VAL);
-    analogWrite(pinNo, brightness);
+    int pwmVal = (int)(voltage / 5. * MAX_PWM_VAL);
+    Serial.print(pinNo);
+    Serial.print('\t');
+    Serial.print(voltage);
+    Serial.print('\t');
+    Serial.println(pwmVal);
+    analogWrite(pinNo, pwmVal);
   }
 }
 
