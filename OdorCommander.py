@@ -132,3 +132,5 @@ class DummyCommander():
         return float(MFCno)+0.1
     def setMFC(self,*args):
         pass
+    def setAnalogOut(self, *args):
+        pass

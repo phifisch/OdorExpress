@@ -337,18 +337,18 @@ void setValves(char* command) {
 void setAnalogOut(char* command) {
   uint8_t pinNo;
   char voltageStr[8] = { '\0' };
-  Serial.println(command);
-  Serial.println(sscanf(command, "analogOut %d %s", &pinNo, &voltageStr));
+  // Serial.println(command);
+  // Serial.println(sscanf(command, "analogOut %d %s", &pinNo, &voltageStr));
   /* command is made of string "analogOut <int index> <float voltage>" */
   if (sscanf(command, "analogOut %d %s", &pinNo, &voltageStr) == 2) {
     // float voltage = command.substring(9).toFloat();  // Extract voltage
     float voltage = atof(voltageStr);
     int pwmVal = (int)(voltage / 5. * MAX_PWM_VAL);
-    Serial.print(pinNo);
-    Serial.print('\t');
-    Serial.print(voltage);
-    Serial.print('\t');
-    Serial.println(pwmVal);
+    // Serial.print(pinNo);
+    // Serial.print('\t');
+    // Serial.print(voltage);
+    // Serial.print('\t');
+    // Serial.println(pwmVal);
     analogWrite(pinNo, pwmVal);
   }
 }

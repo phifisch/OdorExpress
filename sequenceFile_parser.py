@@ -1,13 +1,19 @@
 from OdorCommander import OdorCommander
 import time
 
+import pdb
+
 # mapping the descriptions like d0.0, d0.1 etc to Arduino pins
 # -> it's better to set the pins correctly in DEFINESET, but this helps with quick compatibility
 PIN_MAP = dict(zip( (0.+float(ch%8)/10 for ch in range(6)), range(23,34,2) )) # odor channels 1-6
-PIN_MAP |= dict(zip( (1.+float(ch%8)/10 for ch in range(6)), range(22,34,2) )) # block valves channels 1'-6'
-PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(40,36,-2) )) # odor channels 7-8
-PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(39,36,-2) )) # block valves channels 7'-8'
-PIN_MAP |= dict( zip( (2.+float(ch%8)/10 for ch in range(6)), range(53,46,-1) )) # fast valves 1-6 (yes, count down)
+# PIN_MAP = dict(**PIN_MAP, **dict(zip( (1.+float(ch%8)/10 for ch in range(6)), range(22,34,2) )) ) # block valves channels 1'-6'
+# PIN_MAP = dict(**PIN_MAP, **dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(40,36,-2) )) ) # odor channels 7-8
+# PIN_MAP = dict(**PIN_MAP, **dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(39,36,-2) )) ) # block valves channels 7'-8'
+# PIN_MAP = dict(**PIN_MAP, **dict( zip( (2.+float(ch%8)/10 for ch in range(6)), range(53,46,-1) )) ) # fast valves 1-6 (yes, count down)
+# PIN_MAP |= dict(zip( (1.+float(ch%8)/10 for ch in range(6)), range(22,34,2) )) # block valves channels 1'-6'
+# PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(40,36,-2) )) # odor channels 7-8
+# PIN_MAP |= dict(zip( (0.+float(ch%8)/10 for ch in range(6,8)), range(39,36,-2) )) # block valves channels 7'-8'
+# PIN_MAP |= dict( zip( (2.+float(ch%8)/10 for ch in range(6)), range(53,46,-1) )) # fast valves 1-6 (yes, count down)
 
 
 pinSets = {}
@@ -30,9 +36,9 @@ class Routine():
         for fn in self.steps:
             fn()
     
-    def __iter__(self):
-        self._counter = 0
-        return self
+    # def __iter__(self):
+        # self._counter = 0
+        # return self
     
     def __iter__(self):
         """returns a generator instead of using custom __next__ 
@@ -53,7 +59,7 @@ class Routine():
             self._strCounter += 1
             # executes on next call
             self.steps[self._counter]()
-            self._counter += 1
+            # self._counter += 1
 
     # def __next__(self):
     #     if self._counter >= len(self.steps):
@@ -148,11 +154,14 @@ def parse_sequence_file(sequenceFile, odoComm=None ):
                     if args[1]=='call': # calls another subroutine
                         newSub.add_step(allRoutines[args[2]])
                     elif args[1] == 'out': # is a direct pin out command
-                        cmd = lambda : odoComm.valveCommand([int(val) for val in args[3:]], pins=pinSets[args[2]])     # implementation pending
+                        states = tuple([int(val) for val in args[3:]])
+                        pins = pinSets[args[2]]
+                        # cmd = lambda : odoComm.valveCommand(tuple([int(val) for val in args[3:]]), pins=tuple(pinSets[args[2]])) 
+                        cmd = lambda states=states, pins=pins : odoComm.valveCommand(states, pins=pins) # a way to capture value
                         newSub.add_step(cmd)
                     elif args[1] == 'analog':
-                        cmd = odoComm.setAnalogOut(pinSets[args[2]], float(args[3]))
-                    
+                        cmd = lambda pins=pinSets[args[2]], voltage=args[3] : odoComm.setAnalogOut(pins, voltage) # capture value
+                        newSub.add_step(cmd)
                     # get next non-commented line
                     line = next(sf) # Reader object deals with comments
                     # while line[0]=='#':
