@@ -3,6 +3,8 @@ import serial.tools.list_ports
 import time
 from collections.abc import Iterable
 
+
+
 class NotConnectedError(Exception):
     pass
 
@@ -92,9 +94,9 @@ class OdorCommander():
     #def setAnalogOut(self, pinNo: (int,Iterable), volt: (float,Iterable)):
     def setAnalogOut(self, pinNo, volt):
         if not isinstance(pinNo, Iterable):
-            pinNo = [pinNo]
+            pinNo = (int(pinNo), )
         if not isinstance(volt, Iterable):
-            volt = [volt]
+            volt = (float(volt), )
         if not len(pinNo)==len(volt):
             raise InvalidCommandException("number of pins and volts don't match")
         with self:
@@ -122,6 +124,7 @@ class OdorCommander():
     def defineSet(self, pins, setName): #probably not a meaningful option
         self.defined_sets[setName] = tuple(pins)
         
+
 
 class DummyCommander():
     def __init__(self):
