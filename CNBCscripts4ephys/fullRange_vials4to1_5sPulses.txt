@@ -1,0 +1,243 @@
+# Because of how 50-pin connector is wired on PCB (including jumpers) and positioning of Arduino, the order of pins may seem odd to some
+# Vial and Blcok valves are separately wired to avoid failure
+# vial and block numbers are listed in ascending odor channel numbering (Ch1 Ch2 ...)
+	DEFINESET	Vials	23	25	27	29	31	33	40	38	36
+	DEFINESET	Block	22	24	26	28	30	32	39	37	36
+# Fastvalves listed in order: FV1 FV2 FV3 ... FV6
+	DEFINESET	Fastvalves	52	51	50	49	48	47
+	DEFINESET	OdorSynch	2
+#	Control: relief
+	DEFINESET	Control	41
+
+	SUB	MAIN
+0	analog	OdorSynch	0
+#
+0	call	CleanVial9
+0	call	Off1
+5	analog	OdorSynch	5
+10	call	On
+15	call	Off1
+15	analog	OdorSynch	0
+#
+15.1	call	Vial4
+25	analog	OdorSynch	3.75
+25	call	On
+30	call	Off1
+30	analog	OdorSynch	0
+#
+30.1	call	Vial3
+35	analog	OdorSynch	3.50
+35	call	On
+40	call	Off1
+40	analog	OdorSynch	0
+#
+40.1	call	Vial2
+45	analog	OdorSynch	3.25
+45	call	On
+50	call	Off1
+50	analog	OdorSynch	0
+#
+50.1	call	Vial1
+55	analog	OdorSynch	3.0
+55	call	On
+60	call	Off1
+60	analog	OdorSynch	0
+#
+60.1	call	Vial9
+65	analog	OdorSynch	5
+65	call	On
+70	call	Off1
+70	analog	OdorSynch	0
+72	call	Off2
+75	call	CleanVial9
+	ENDSUB
+#
+################################### UNIVERSAL SUBS #####									
+	SUB	On
+0	out	Fastvalves	0	0	1	1	0	1
+	ENDSUB
+#
+	SUB	Off1
+0	out	Fastvalves	1	1	1	1	1	1
+	ENDSUB
+#
+	SUB	Off2
+0	out	Fastvalves	0	0	0	0	0	0
+	ENDSUB
+#
+	SUB	CleanFastValves
+0	out	Fastvalves	1	1	0	0	1	0
+	ENDSUB
+#							
+#################################################################################################################	Turn off all Valves									
+	SUB	CloseAll								
+	out	Vials	0	0	0	0	0	0	0	0	0
+	out	Block	0	0	0	0	0	0	0	0	0
+	out	Fastvalves	0	0	0	0	0	0
+	out	Control	0
+	ENDSUB	
+#################################################################################################################	Close but keep Vial8 running									
+	SUB	CleanVial9						
+	out	Vials	0	0	0	0	0	0	0	0	1
+	out	Block	0	0	0	0	0	0	0	0	1
+	out	Fastvalves	0	0	1	1	0	1
+	out	Control	1
+	ENDSUB
+#############################	VIAL SELECTION SUBS 									
+#										
+#										
+#										
+	SUB	Vial1								
+	out	Vials	1	0	0	0	0	0	0	0	0
+	out	Block	1	0	0	0	0	0	0	0	0
+	out	Control	1
+	ENDSUB									
+#										
+	SUB	Vial2								
+	out	Vials	0	2	0	0	0	0	0	0	0
+	out	Block	0	2	0	0	0	0	0	0	0
+	out	Control	1
+	ENDSUB									
+#										
+	SUB	Vial3								
+	out	Vials	0	0	1	0	0	0	0	0	0
+	out	Block	0	0	1	0	0	0	0	0	0
+	out	Control	1
+	ENDSUB									
+#										
+	SUB	Vial4								
+	out	Vials	0	0	0	1	0	0	0	0	0
+	out	Block	0	0	0	1	0	0	0	0	0
+	out	Control	1
+	ENDSUB									
+#										
+	SUB	Vial5								
+	out	Vials	0	0	0	0	1	0	0	0	0
+	out	Block	0	0	0	0	1	0	0	0	0
+	out	Control	1			
+	ENDSUB									
+#										
+	SUB	Vial6								
+	out	Vials	0	0	0	0	0	1	0	0	0
+	out	Block	0	0	0	0	0	1	0	0	0
+	out	Control	1	0						
+	ENDSUB									
+#										
+	SUB	Vial7								
+	out	Vials	0	0	0	0	0	0	1	0	0	
+	out	Block	0	0	0	0	0	0	1	0	0
+	out	Control	1
+	ENDSUB									
+#										
+	SUB	Vial8
+	out	Vials	0	0	0	0	0	0	0	1	0
+	out	Block	0	0	0	0	0	0	0	1	0
+	out	Control	1
+	ENDSUB
+#
+	SUB	Vial9
+	out	Vials	0	0	0	0	0	0	0	0	1
+	out	Block	0	0	0	0	0	0	0	0	1
+	out	Control	1
+	ENDSUB
+#										
+#										
+##################################### PURGE SUBS ############								
+#										
+##################################### PURGE SUBS ############								
+#										
+	SUB	Purge1 								
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0
+#2	out	Block	1	0	0	0	0	0	0	0
+#30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+#48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge2							
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0				
+#2	out	Block	0	1	0	0	0	0	0	0
+#30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+#48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge3
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0					
+2	out	Block	0	0	1	0	0	0	0	0
+30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge4
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0				
+2	out	Block	0	0	0	1	0	0	0	0
+30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge5
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0					
+2	out	Block	0	0	0	0	1	0	0	0
+30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge6
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0
+2	out	Block	0	0	0	0	0	1	0	0
+30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge7
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0
+#2	out	Block	0	0	0	0	0	0	1	0
+#30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+#48	out	Block	0	0	0	0	0	0	0	0
+#49	out	Control	1
+	ENDSUB
+#
+	SUB	Purge8
+0	call	Off2
+1	out	Block	0	0	0	0	0	0	0	0
+	out	Vials	0	0	0	0	0	0	0	0
+	out	Control	0
+#2	out	Block	0	0	0	0	0	0	0	1
+#30	out	Block	1	1	1	1	1	1	1	1
+# 	turn off the purge									
+#48	out	Block	0	0	0	0	0	0	0	0
+49	out	Control	1
+	ENDSUB		

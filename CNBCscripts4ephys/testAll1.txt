@@ -1,0 +1,31 @@
+	DEFINESET	Vials	23	25	27	29	31	33	40	38	36
+	DEFINESET	Block	22	24	26	28	30	32	39	37	36
+	DEFINESET	Fastvalves	52	51	50	49	48	47
+#	Control: relief
+	DEFINESET	Control	52
+	DEFINESET	OdorSynch	2
+
+	SUB	MAIN
+0	analog	OdorSynch	0
+1	out	Fastvalves	0	0	0	0	0	0
+2	out	Vials	0	0	0	0	0	0	0	0	0	0	0	0
+5	analog	OdorSynch	2.75
+6	out	Fastvalves	1	1	1	1	1	1
+8	out	Vials	1	1	1	1	1	1	1	1	0	0	0	0
+13	analog	OdorSynch	0
+14	out	Fastvalves	0	0	0	0	0	0
+16	out	Vials	0	0	0	0	0	0	0	0	0	0	0	0
+	ENDSUB
+	
+	
+	SUB	On
+0	out	Fastvalves	0	0	1	1	0	1
+	ENDSUB
+#
+	SUB	Off1
+0	out	Fastvalves	1	1	1	1	1	1
+	ENDSUB
+#
+	SUB	Off2
+0	out	Fastvalves	0	0	0	0	0	0
+	ENDSUB
