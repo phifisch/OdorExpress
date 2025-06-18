@@ -30,7 +30,7 @@ class Routine():
             if len(pattern) != 4 or (pattern.count('0')+pattern.count('1') != 4):
                 raise SyntaxError("Invalid command: pattern string should be length 4 with only '1s/0s'")
         if not description:
-            description = f"lightOut {color} {intensity%.1f} {pattern}"
+            description = f"lightOut {color} {intensity:.2f} {pattern}"
         if  color == 'RED':
             self._steps.append(lambda: self.areComm.red_target(intensity, pattern))
         elif color == 'GRN':
@@ -41,7 +41,15 @@ class Routine():
             raise SyntaxError("invalid command: only 'RED/GRN/BLU' as color argument")
         self._str.append(description)
 
-    def add_odorCommand(self, commandStr: str):
+    def add_valveCommand(self, pins, states, description: str = ''):
+        self._steps.append(lambda: self.odoComm.valveCommand(states, pins=pins))
+        if description:
+            self._str.append(description)
+        else:
+            self._str.append(f"{cmdlets[0]} {cmdlets[1]} {states}")
+
+
+    def sequence_command(self, commandStr: str):
         """reuses the basic command syntax of the previous sequence files, 
         with some changes:
             leading numbers to indicate timing are not accepted 
@@ -70,12 +78,14 @@ class Routine():
             self._check_pin_validity(cmdlets[1])
             pins = pinSets[cmdlets[1]][:]
             states = tuple([int(val) for val in cmdlets[2:]])
-            self._steps.append(lambda: self.odoComm.valveCommand(states, pins=pins))
-            self._str.append(f"{cmdlets[0]} {cmdlets[1]} {states}")
+            self.add_valveCommand(pins, states, description=commandStr)
         elif cmdlets[0] == 'analog':
-            self.add_analogOut(cmdlets[1], float(cmdlets[2]))
+            self.add_analogOut(cmdlets[1], float(cmdlets[2]), description=commandStr)
         elif cmdlets[0] == 'call':
-            self.add_subroutineCall(cmdlets[1])
+            self.add_subroutineCall(cmdlets[1], description=commandStr)
+        elif cmdlets[0] == 'lightCmd':
+            self.add_lightCommand(cmdlets[1], float(cmdlets[2]), 
+                                  pattern=cmdlets[3] if len(cmdlets>2) else '', description=commandStr() )
         else:
             raise NotImplementedError('unknown command given')
         
@@ -87,14 +97,17 @@ class Routine():
         self._check_pin_validity(pins)
         if not description:
             description = f"analogOut {pins} {voltage:.2f}"
-        self._steps.append(lambda: odoComm.setAnalogOut(pins, voltage))
+        self._steps.append(lambda: self.odoComm.setAnalogOut(pins, voltage))
         self._str.append(description)
     
-    def add_subroutineCall(self, subRoutName: str):
+    def add_subroutineCall(self, subRoutName: str, description: str = ''):
         if subRoutName not in subroutines:
             raise KeyError("unknown subroutine: declare that routine first")
         self._steps.append(subroutines[subRoutName])
-        self._str.append(f'call {subRoutName}')
+        if description:
+            self._str.append(description)
+        else:
+            self._str.append(f'call {subRoutName}')
 
     def __call__(self):
         for step, name in zip(self._steps, self._str):
@@ -112,19 +125,7 @@ class Routine():
 
 
 
-
-pinSets = { 'Vials': [23, 25, 27, 29, 31, 33, 40, 38, 36],
-            'Block': [22, 24, 26, 28, 30, 32, 39, 37, 36],
-            'Fastvalves': list(range(52,46,-1)),
-            'OdorSynch': [2],
-            'Control': [41] 
-         }
-
 subroutines = {}
-
-on_routine = Routine(OdorCommander(), None)
-
-subroutines['On'] = on_routine
 
 # if __name__=='__import__':
     
