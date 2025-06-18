@@ -14,7 +14,7 @@
 #
 0	call	CleanVial9
 0	call	Off1
-5	analog	OdorSynch	5
+10	analog	OdorSynch	5
 10	call	On
 15	call	Off1
 15	analog	OdorSynch	0
@@ -94,8 +94,8 @@
 	ENDSUB									
 #										
 	SUB	Vial2								
-	out	Vials	0	2	0	0	0	0	0	0	0
-	out	Block	0	2	0	0	0	0	0	0	0
+	out	Vials	0	1	0	0	0	0	0	0	0
+	out	Block	0	1	0	0	0	0	0	0	0
 	out	Control	1
 	ENDSUB									
 #										
