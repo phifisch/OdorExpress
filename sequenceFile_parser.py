@@ -44,7 +44,7 @@ class Routine():
         """returns a generator instead of using custom __next__ 
         (which ideally should be in its own class to follow good practice)
         This is a bit convoluted code: on the first run the generator yields only the string, 
-        and only exceutes a command from the second call onward"""
+        and only exceutes a co0mmand from the second call onward"""
         self._cmdCounter = 0
         self._strCounter = 0
         for self._counter in range(len(self.steps)):
@@ -129,7 +129,7 @@ def parse_sequence_file(sequenceFile, odoComm=None ):
                 if args[2][0]=='d': #old-style pin numbering inherited from NI USB-6509 device
                     pinNums = [PIN_MAP[float(a[1:])] for a in args[2:]]
                 else:
-                    pinNums = args[2:]
+                    pinNums = [int(p) for p in args[2:]]
                 pinSets[args[1]] = pinNums
 
             elif line.startswith('SUB'):
@@ -160,7 +160,7 @@ def parse_sequence_file(sequenceFile, odoComm=None ):
                         cmd = lambda states=states, pins=pins : odoComm.valveCommand(states, pins=pins) # a way to capture value
                         newSub.add_step(cmd)
                     elif args[1] == 'analog':
-                        cmd = lambda pins=pinSets[args[2]], voltage=args[3] : odoComm.setAnalogOut(pins, voltage) # capture value
+                        cmd = lambda pins=pinSets[args[2]], voltage=args[3:] : odoComm.setAnalogOut(pins, voltage) # capture value
                         newSub.add_step(cmd)
                     # get next non-commented line
                     line = next(sf) # Reader object deals with comments
