@@ -13,6 +13,12 @@ try:
 except:
     odorComm = OdorCommander('mock')
 
+
+
+def map_vial2voltage(vilaNo: int):
+    return 3.+((vv-1)*0.25)
+
+
 on_routine = Routine(odorComm, None)
 on_routine.add_valveCommand(pinSets['Fastvalves'], (0,0,1,1,0,1))
 subroutines['On'] = on_routine
@@ -44,7 +50,7 @@ for vv in range(9):
     vialPrep.add_valveCommand(pinSets['Vials'], states)
     vialPrep.add_valveCommand(pinSets['Block'], states)
     vialPrep.add_valveCommand(pinSets['Control'], (1,))
-    subroutines[f'Vial{vv}prep'] = vialPrep
+    subroutines[f'Vial{vv+1}prep'] = vialPrep
 
 
 def create_vialPulses_routines(pulse_length_s: float, pause_before_odor_s: float = 0., odorComm: OdorCommander = None, arenaComm: ArenaCommander = None):
@@ -56,14 +62,14 @@ def create_vialPulses_routines(pulse_length_s: float, pause_before_odor_s: float
     # create routines to give an odor pulse for each vial
     for vv in range(9):
         vialPulse = Routine(OdorCommander, ArenaCommander())
-        vialPulse.add_subroutineCall(f'Vial{vv}prep')
+        vialPulse.add_subroutineCall(f'Vial{vv+1}prep')
         vialPulse.add_pause(pause_before_odor_s)
-        vialPulse.add_analogOut(pinSets['OdorSynch'], 3.+(vv*0.25))
+        vialPulse.add_analogOut(pinSets['OdorSynch'], map_vial2voltage(vv+1))
         vialPulse.add_subroutineCall('On')
         vialPulse.add_pause(pulse_length_s)
         vialPulse.add_subroutineCall('Off1')
         vialPulse.add_analogOut(pinSets['OdorSynch'], 0.)
-        subroutines[f'Vial{vv}pulse']
+        subroutines[f'Vial{vv+1}pulse']
 
 
 
