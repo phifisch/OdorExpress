@@ -51,7 +51,7 @@ class NumberMatcherApp:
             # frame = tk.Frame(self.match_frame)
             # frame.pack(pady=5)
 
-            self._MFCoutVals.append(tk.StringVar(value='2.5'))
+            self._MFCoutVals.append(tk.StringVar(value=('1.0' if i<3 else '4.0')))
             self._MFCoutVals[-1].trace_add(['write'], lambda *args, MFCno=i: self._MFCout_spinbox_changed(MFCno)) #kw-argument to capture i value
             self._MFCout_spinbox_changed_afterTimer = None
 
