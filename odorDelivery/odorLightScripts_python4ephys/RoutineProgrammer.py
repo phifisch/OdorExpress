@@ -131,6 +131,7 @@ class Routine():
             if isinstance(stp, Routine):
                 stp.areComm = self.areComm
                 stp.odoComm = self.odoComm
+                stp._replace_hardware_interface()
 
         
             
