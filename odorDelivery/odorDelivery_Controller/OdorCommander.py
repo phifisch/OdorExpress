@@ -52,7 +52,7 @@ class OdorCommander():
     def defineSet(self, name: str, valves: Iterable ):
         self.defined_sets[name] = tuple(valves)
 
-    def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: Iterable = None):
+    def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: str = None):
         with self:
             stateString = ''.join([str(int(s)) for s in states])
             if pins is not None:

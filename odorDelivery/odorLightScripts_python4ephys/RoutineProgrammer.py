@@ -1,5 +1,6 @@
-from OdorCommander import OdorCommander
-from ArenaCommander import ArenaCommander
+from odorDelivery.odorDelivery_Controller.OdorCommander import OdorCommander
+from odorDelivery.odorDelivery_Controller.ArenaCommander import ArenaCommander
+from odorDelivery.odorLightScripts_python4ephys.odor_channel_config import pinSets
 import time
 
 
@@ -11,14 +12,14 @@ class Routine():
         self._steps = []
         self._str = []
 
-    def add_step(self, func: function, description: str = ''):
+    def add_step(self, func: callable, description: str = ''):
         self._steps.append(func)
         self._str.append(description)
 
     def add_pause(self, timeout_s: float, description: str = ''):
         if not description:
             description = f'waiting for {timeout_s} s'
-        self._steps.append(lambda: time.sleep(timeout_s), description)
+        self._steps.append(lambda: time.sleep(timeout_s))
         self._str.append(description)
     
     def add_lightCommand(self, color: str, intensity: float, pattern: str = '', description: str = ''):
@@ -42,11 +43,14 @@ class Routine():
         self._str.append(description)
 
     def add_valveCommand(self, pins, states, description: str = ''):
-        self._steps.append(lambda: self.odoComm.valveCommand(states, pins=pins))
+        if isinstance(pins, str):
+            self._steps.append(lambda: self.odoComm.valveCommand(states, valveSet=pins))
+        else:
+            self._steps.append(lambda: self.odoComm.valveCommand(states, pins=pins))
         if description:
             self._str.append(description)
         else:
-            self._str.append(f"{cmdlets[0]} {cmdlets[1]} {states}")
+            self._str.append(f"valveCommand {pins} {states}")
 
 
     def sequence_command(self, commandStr: str):
@@ -101,9 +105,9 @@ class Routine():
         self._str.append(description)
     
     def add_subroutineCall(self, subRoutName: str, description: str = ''):
-        if subRoutName not in subroutines:
+        if subRoutName not in self.subroutines:
             raise KeyError("unknown subroutine: declare that routine first")
-        self._steps.append(subroutines[subRoutName])
+        self._steps.append(self.subroutines[subRoutName])
         if description:
             self._str.append(description)
         else:
@@ -120,12 +124,20 @@ class Routine():
             yield self._str[self._strCounter]
             self._strCounter += 1
             self._steps[self._counter]()
+
+    def _replace_hardware_interface(self):
+        """replaces the OdorCommander and ArenaCommander interfaces in all subSteps by the one used in this instance"""
+        for stp in self._steps:
+            if isinstance(stp, Routine):
+                stp.areComm = self.areComm
+                stp.odoComm = self.odoComm
+
         
             
 
 
 
-subroutines = {}
+# subroutines = {}
 
 # if __name__=='__import__':
     

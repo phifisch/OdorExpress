@@ -195,7 +195,7 @@ void setMFC(char* command) {
       return;
     }
     if (voltage >= 0. && voltage <= 5.) {
-      ad5593.write_DAC(MFCno, voltage);              // Output to DAC channel 0, change if needed.
+      ad5593.write_DAC(MFCno, voltage);
       if (voltage > 0. && !_isAlreadyActive(MFCno))  // add to list of active MFCs if necessary
       {
         activeMFCinds[nActiveMFCs] = MFCno;

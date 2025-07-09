@@ -253,7 +253,7 @@ class NumberMatcherApp:
             self.currComm_output_text.config(state="disabled")
 
 
-
-root = tk.Tk()
-app = NumberMatcherApp(root)
-root.mainloop()
+if __name__=='__main__':
+    root = tk.Tk()
+    app = NumberMatcherApp(root)
+    root.mainloop()
