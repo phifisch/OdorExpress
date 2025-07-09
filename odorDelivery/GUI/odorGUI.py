@@ -3,8 +3,8 @@ from tkinter import filedialog
 import tkinter.font as font
 import math
 import os
-from OdorCommander import OdorCommander
-from sequenceFile_parser import parse_sequence_file
+from odorDelivery.odorDelivery_Controller.OdorCommander import OdorCommander
+from odorDelivery.GUI.sequenceFile_parser import parse_sequence_file
 
 import pdb
 
@@ -31,7 +31,7 @@ class NumberMatcherApp:
         self.root.grid_columnconfigure(0, weight=1)
         self.root.grid_columnconfigure(1, weight=1)
         # Left side: Number matching area
-        self.left_frame = tk.Frame(root)
+        self.left_frame = tk.Frame(self.root)
         # self.left_frame.pack(side=tk.LEFT, padx=10, pady=10)
         self.left_frame.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
 
@@ -106,7 +106,7 @@ class NumberMatcherApp:
         # self.accuracy_entry.bind('<KeyRelease>', self._update_accuracy)
 
         # Right side: File processing area
-        self.right_frame = tk.Frame(root)
+        self.right_frame = tk.Frame(self.root)
         # self.right_frame.pack(side=tk.RIGHT, padx=10, pady=10)
         self.right_frame.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
         
@@ -168,9 +168,9 @@ class NumberMatcherApp:
     def _MFCout_spinbox_changed(self, MFCno):
         # If a previous timer is running, cancel it
         if self._MFCout_spinbox_changed_afterTimer is not None:
-            root.after_cancel(self._MFCout_spinbox_changed_afterTimer)
+            self.root.after_cancel(self._MFCout_spinbox_changed_afterTimer)
         # Start a new timer
-        self._MFCout_spinbox_changed_afterTimer = root.after(800, lambda: self._update_MFC_cmdVolt(MFCno))  # 500 milliseconds (0.5 seconds)
+        self._MFCout_spinbox_changed_afterTimer = self.root.after(800, lambda: self._update_MFC_cmdVolt(MFCno))  # 500 milliseconds (0.5 seconds)
 
     def update_MFC(self, MFC_index):
         row = self.rows[MFC_index]
@@ -253,7 +253,17 @@ class NumberMatcherApp:
             self.currComm_output_text.config(state="disabled")
 
 
+class OdorGUI():
+    def __init__(self):
+        self.root = tk.Tk()
+        self.app = NumberMatcherApp(self.root)
+        self.root.mainloop()
+
+
+
+
 if __name__=='__main__':
-    root = tk.Tk()
-    app = NumberMatcherApp(root)
-    root.mainloop()
+    # root = tk.Tk()
+    # app = NumberMatcherApp(root)
+    # root.mainloop()
+    og = OdorGUI()

@@ -1,4 +1,4 @@
-from OdorDelivery.odorDelivery_Controller.OdorCommander import OdorCommander
+from odorDelivery.odorDelivery_Controller.OdorCommander import OdorCommander
 import time
 
 import pdb
