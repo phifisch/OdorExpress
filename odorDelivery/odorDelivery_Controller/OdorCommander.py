@@ -3,6 +3,17 @@ import serial.tools.list_ports
 import time
 from collections.abc import Iterable
 
+# import UniversalLibrary as UL
+
+from mcculw import ul
+from mcculw.device_info import DaqDeviceInfo
+from mcculw.daq import DaqDevice, SingleChannelDa
+from mcculw.enums import InterfaceType
+# from mcculw.structs import 
+
+from typing import List, Tuple, Union
+
+
 
 
 class NotConnectedError(Exception):
@@ -11,7 +22,137 @@ class NotConnectedError(Exception):
 class InvalidCommandException(Exception):
     pass
 
-class OdorCommander():
+class MccHardwareError(Exception):
+    pass
+
+
+class ADAC_MccBackend:
+    # numbers arbitrary but necessary
+    ADC_BOARD_NUMBER = 0 
+    DAC_BOARD_NUMBER = 1
+    initialized_devices: List[str] = []
+    device_types = {'USB-3103': 'DAC', 'USB-1208FS': 'ADC'}
+    BOARD_NUMBERS = {'DAC': DAC_BOARD_NUMBER, "ADC": ADC_BOARD_NUMBER, 'unkown': 3}
+
+    @classmethod
+    def discover_devices(cls) -> List[str]:
+        ul.ignore_instacal()
+        devices = ul.get_daq_device_inventory(InterfaceType.USB)
+        print('Found', len(devices), 'DAQ device(s):')
+        for device in devices:
+            print('found ', device.product_name, ' (', device.unique_id, ') - ','Device ID = ', device.product_id, sep='')
+        return devices
+
+    def __init__(self, device_name: str, device_type: Union['DAC','ADC'] = ""):
+        # when problems occur such as device not found, check (and use) InstaCal, which will write a "\cb.cfg" file  that saves a list of installed MCC devices 
+        # manual configureation
+        self.board_number = None
+        if device_name in self.initialized_devices:
+            print('Device already initialized:', device_name)
+            return
+        if not device_name in self.device_types and not device_type in ('DAC','ADC'):
+            print("unknown if ADC or DAC type, setting to 'unknown' type")
+            new_board_number = BOARD_NUMBERS['unknown']
+        elif device_type == 'DAC':
+            new_board_number = self.DAC_BOARD_NUMBER
+        elif device_type == 'ADC':
+            new_board_number = self.ADC_BOARD_NUMBER
+        else:
+            new_board_number = self.BOARD_NUMBERS[self.device_types[device_name]]
+        
+        
+        ul.ignore_instacal()
+        devices = ul.get_daq_device_inventory(InterfaceType.USB)
+        if len(devices) == 0:
+            raise MccHardwareError('Error: No DAQ devices found')
+        print('Found', len(devices), 'DAQ device(s):')
+        # if len(devices) == 1:
+        #     raise MccHardwareError('Error: Only one DAQ device found, expected 2 (1 for output, 1 for input)')
+        # elif len(devices) > 2:
+        #     raise MccHardwareError("Error: More than 2 DAQ devices found, not sure which are needed. Please check.")
+
+        for device in devices:
+            print('found ', device.product_name, ' (', device.unique_id, ') - ','Device ID = ', device.product_id, sep='')
+            if device.product_name == device_name:
+                ul.create_daq_device(new_board_number, device)
+                self.board_number = new_board_number
+                break
+            # if device.product_name == 'USB-3103':
+            #     ul.create_daq_device(self.ADC_BOARD_NUMBER, device)
+                # daq_dev_info = DaqDeviceInfo(self.ADC_BOARD_NUMBER)
+                # if not daq_dev_info.supports_analog_output:
+                #     raise MccHardwareError(f"device {daq_dev_info.product_name} doesn't support analog output")
+                # ao_info = daq_dev_info.get_ao_info()
+                # self.analog_out_range = ao_info.supported_ranges[0]
+
+            # if device.product_name == 'USB-1208FS':
+            #     ul.create_daq_device(self.DAC_BOARD_NUMBER, device)
+            #     daq_dev_info = DaqDeviceInfo(self.DAC_BOARD_NUMBER)
+            #     if not daq_dev_info.supports_analog_input:
+            #         raise MccHardwareError(f"device {daq_dev_info.product_name} doesn't support analog input")
+            #     ai_info = daq_dev_info.get_ai_info()
+            #     self.analog_in_range = ai_info.supported_ranges[0]
+        else:
+            raise NotConnectedError(f"couldn't find device {device_name}")
+        
+        # post-initialisation sanity checks
+        if new_board_number == self.BOARD_NUMBERS['DAC']:
+            daq_dev_info = DaqDeviceInfo(self.BOARD_NUMBERS['DAC'])
+            self.board_info = daq_dev_info
+            if not daq_dev_info.supports_analog_output:
+                raise MccHardwareError(f"device {daq_dev_info.product_name} doesn't support analog output")
+            self.ao_info = daq_dev_info.get_ao_info()
+            self.analog_out_range = self.ao_info.supported_ranges[0]
+        
+        elif new_board_number == self.BOARD_NUMBERS['ADC'] :
+            daq_dev_info = DaqDeviceInfo(self.BOARD_NUMBERS['ADC'])
+            self.board_info = daq_dev_info
+            if not daq_dev_info.supports_analog_input :
+                raise MccHardwareError(f"device {daq_dev_info.product_name} doesn't support analog input")
+            self.ai_info = daq_dev_info.get_ai_info()
+            self.analog_in_range = self.ai_info.supported_ranges[0]
+
+
+    def setMFC(self, MFCno: int, voltage: float):
+        """takes a single value for MFC (=channel) number and voltage. Sets the DAC device to output the specified voltage.
+        In the future, thsi could be improved to allow handing a sequence of channels and voltage values (and use ul.a_out_scan)
+        """
+        value_int = ul.from_eng_units(self.board_number, self.analog_out_range, voltage) #need to test if this is necessary: function reference and example for v_out contradicting
+        ul.v_out(self.BOARD_NUMBERS['DAC'], MFCno, self.analog_out_range, value_int)
+        # ul.a_out_scan(self.DAC_BOARD_NUMBER, low_chan, high_chan, total_count, rate,
+        #               ao_range, memhandle, ScanOptions.BACKGROUND)
+        return
+
+    def getMFC(self, channelNo: int) -> float :
+        read = ul.v_in(self.BOARD_NUMBERS['ADC'], channelNo, self.analog_in_range)
+        # Get a value from the device
+        if self.ai_info.resolution <= 16:
+            # Use the v_in method for devices with a resolution <= 16
+            read = ul.v_in(self.board_number, channelNo, self.analog_in_range) # docs say this return a sample as float
+        else:
+            # Use the v_in_32 method for devices with a resolution > 16
+            read = ul.v_in(self.board_number, channelNo, self.analog_in_range)
+        return read
+
+        # Configure the USB-3103 ADC for single-ended mode on channel 0
+        # self.adc = UL.ADC()
+        # self.adc.configure(mode=universalLibrary.SINGLE_ENDED, channel=0)
+        # # Configure the USB-1209 DAC for 8-bit output at a frequency of 44.1 kHz
+
+        # self.dac = UL.DAC()
+        # self.dac.configure(output_bits=8, frequency=44100)
+    
+    def release(self):
+        ul.release_daq_device(self.board_num)
+        self.board_number = None
+
+    def __del__(self):
+        if self.board_number:
+            self.release()
+
+
+
+class ADAC_Valves_ArduinoBackend():
     _instance = None
     _initialized = False
 
@@ -26,21 +167,29 @@ class OdorCommander():
         return cls._instance
 
     def __init__(self, address=None, timeout_s=1.5, baud=38400):
-        if self._initialized: #
+
+        # test connection to MCC DAC and ADC boards for MFC control
+        # test connection to National Instruments board for valve control
+        # initialize both boards
+
+
+        if self._initialized:
             self.serob.close()
             # return # allow user to modify object instead of refusing quietly
-        if address is None:
-            address = self._guess_Arduino_port()
-        try:
-            self.serob = serial.Serial(address, baudrate=baud, timeout=timeout_s, dsrdtr=True)
-            # self.serob.close() # keep open when not using context manager
-            time.sleep(0.4)
-            self.serob.read_all()
-            self.serob.close()
-        except serial.SerialException:
-            raise NotConnectedError('incorrect or occupied port provided')
-        self._initialized = True
-        self.defined_sets = {}
+        
+        if not self._initialized:
+            if address is None:
+                address = self._guess_Arduino_port()
+            try:
+                self.serob = serial.Serial(address, baudrate=baud, timeout=timeout_s, dsrdtr=True)
+                # self.serob.close() # keep open when not using context manager
+                time.sleep(0.4)
+                self.serob.read_all()
+                self.serob.close()
+            except serial.SerialException:
+                raise NotConnectedError('incorrect or occupied port provided')
+            self._initialized = True
+            self.defined_sets = {}
 
     def _guess_Arduino_port(self):
         po = serial.tools.list_ports.comports()
@@ -88,6 +237,12 @@ class OdorCommander():
         return float(MFCval)
     
     def setMFC(self, MFCno: int, val: float):
+        #  def SetPower(VChanX,Percent):
+        '''Set modulation voltage in % from 0 to 5V on a given channel - 100% = 5V'''
+        # Gain = 5. # ?
+        # Vout = UL.cbFromEngUnits(BoardNum, Gain, val ,0) # convert from % to volt, and from volt to bytes
+        # UL.cbAOut(BoardNum, self.channelMap[f'MFC{MFCno}'], Gain, Vout) 
+        ## LEGACY for comparison
         with self:
             self.serob.write(f'setMFC {int(MFCno)} {float(val):.3f}\n'.encode())
     
@@ -120,10 +275,67 @@ class OdorCommander():
     
     """def __del__(self): # destructor is not necessarily called when I want it to
         self.serob.close()"""
-
-    def defineSet(self, pins, setName): #probably not a meaningful option
-        self.defined_sets[setName] = tuple(pins)
         
+
+
+
+
+class OdorCommander:
+    def __init__(self, voltOut_kwargs={}, voltIn_kwargs={}, valve_kwargs={}):
+        """accepted kwargs for voltIn, voltOut, and valve are those laid out in MCU_interface (right now that is MCU_type and address)"""
+        if "MCC" in voltOut_kwargs.values():
+            self.MFCcmd_backend = ADAC_MccBackend(device_name='USB-3103')
+        elif "DUMMY" in voltIn_kwargs.values():
+            self.MFCcmd_backend = DummyCommander()
+        else:
+            self.MFCcmd_backend = ADAC_Valves_ArduinoBackend(voltOut_kwargs)
+        
+        if "MCC" in voltIn_kwargs.values()
+            self.MFCread_backend = ADAC_MccBackend(device_name='USB-1208F')
+        elif "DUMMY" in voltIn_kwargs.values():
+            self.MFCread_backend = DummyCommander()
+        else:
+            self.MFCread_backend = ADAC_Valves_ArduinoBackend(voltIn_kwargs)
+        
+        if "MCC" in valve_kwargs.values():
+            raise NotImplementedError("setting valve commands using MCC devices is not implemented")
+        elif "NI" in valve_kwargs.values():
+            self.valve_backend = Valves_NIDaqBackend(valve_kwargs)
+        elif "DUMMY" in valve_kwargs.values():
+            self.MFCcmd_backend = DummyCommander()
+        else:
+            self.valve_backend = ADAC_Valves_ArduinoBackend(valve_kwargs)
+        
+        self.defined_sets = {}
+
+    def setMFC(self, *args, **kwargs):
+        self.MFCcmd_backend.setMFC(*args, **kwargs)
+
+    def getMFC(self, *args, **kwargs):
+        self.MFCread_backend.getMFC(*args, **kwargs)
+    
+    # def valveCommand(*args, **kwargs):
+    def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: str = None):
+        if pins is not None:
+            if len(states) != len(pins):
+                raise ValueError(f'mismatch between number of states and pins. #states {len(states)}, #pins {len(pins)}')
+        elif valveSet is not None:
+            if valveSet not in self.defined_sets:
+                raise ValueError('Set not defined beforehand')
+            if len(self.defined_sets[valveSet]) != len(states):
+                raise ValueError(f'mismatch between number of states and pins. #states {len(states)}, #pins {len(self.def4[valveSet])}')
+            pins = self.defined_sets[valveSet]
+        r = self.valve_backend.valveCommand(states, pins=pins)
+        return r
+
+    def defineSet(self, name: str, valves: Iterable ):
+        self.defined_sets[name] = tuple(valves)
+        
+
+class Valves_NIDaqBackend:
+    def __init__(self):
+        ...
+
 
 
 class DummyCommander():
