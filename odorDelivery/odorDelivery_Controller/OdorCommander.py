@@ -32,7 +32,7 @@ class ADAC_MccBackend:
     DAC_BOARD_NUMBER = 1
     initialized_devices: List[str] = []
     device_types = {'USB-3103': 'DAC', 'USB-1208FS': 'ADC'}
-    BOARD_NUMBERS = {'DAC': DAC_BOARD_NUMBER, "ADC": ADC_BOARD_NUMBER, 'unkown': 3}
+    BOARD_NUMBERS = {'DAC': DAC_BOARD_NUMBER, "ADC": ADC_BOARD_NUMBER, 'unknown': 3}
 
     @classmethod
     def discover_devices(cls) -> List[str]:
@@ -131,7 +131,7 @@ class ADAC_MccBackend:
             read = ul.v_in(self.board_number, channelNo, self.analog_in_range) # docs say this return a sample as float
         else:
             # Use the v_in_32 method for devices with a resolution > 16
-            read = ul.v_in(self.board_number, channelNo, self.analog_in_range)
+            read = ul.v_in_32(self.board_number, channelNo, self.analog_in_range)
         return read
 
         # Configure the USB-3103 ADC for single-ended mode on channel 0
@@ -143,7 +143,7 @@ class ADAC_MccBackend:
         # self.dac.configure(output_bits=8, frequency=44100)
     
     def release(self):
-        ul.release_daq_device(self.board_num)
+        ul.release_daq_device(self.board_number)
         self.board_number = None
 
     def __del__(self):
@@ -166,7 +166,7 @@ class ADAC_Valves_ArduinoBackend():
             cls._instance = super(OdorCommander, cls).__new__(cls)
         return cls._instance
 
-    def __init__(self, address=None, timeout_s=1.5, baud=38400):
+    def __init__(self, address=None, timeout_s=1.5, baud=38400, **consume_kwargs):
 
         # test connection to MCC DAC and ADC boards for MFC control
         # test connection to National Instruments board for valve control
@@ -215,7 +215,7 @@ class ADAC_Valves_ArduinoBackend():
                 if valveSet not in self.defined_sets:
                     raise ValueError('Set not defined beforehand')
                 if len(self.defined_sets[valveSet]) != len(states):
-                    raise ValueError(f'mismatch between number of states and pins. #states {len(states)}, #pins {len(self.def4[valveSet])}')
+                    raise ValueError(f'mismatch between number of states and pins. #states {len(states)}, #pins {len(self.defined_sets[valveSet])}')
                 valveStr = ','.join([str(p) for p in self.defined_sets[valveSet]])
             # print(f'setValves {valveStr} {stateString}')
             r = self.serob.write(f'setValves {valveStr} {stateString}\n'.encode('ascii'))
@@ -285,13 +285,13 @@ class OdorCommander:
         """accepted kwargs for voltIn, voltOut, and valve are those laid out in MCU_interface (right now that is MCU_type and address)"""
         if "MCC" in voltOut_kwargs.values():
             self.MFCcmd_backend = ADAC_MccBackend(device_name='USB-3103')
-        elif "DUMMY" in voltIn_kwargs.values():
+        elif "DUMMY" in voltOut_kwargs.values():
             self.MFCcmd_backend = DummyCommander()
         else:
             self.MFCcmd_backend = ADAC_Valves_ArduinoBackend(voltOut_kwargs)
         
-        if "MCC" in voltIn_kwargs.values()
-            self.MFCread_backend = ADAC_MccBackend(device_name='USB-1208F')
+        if "MCC" in voltIn_kwargs.values():
+            self.MFCread_backend = ADAC_MccBackend(device_name='USB-1208FS')
         elif "DUMMY" in voltIn_kwargs.values():
             self.MFCread_backend = DummyCommander()
         else:
@@ -302,9 +302,9 @@ class OdorCommander:
         elif "NI" in valve_kwargs.values():
             self.valve_backend = Valves_NIDaqBackend(valve_kwargs)
         elif "DUMMY" in valve_kwargs.values():
-            self.MFCcmd_backend = DummyCommander()
+            self.valve_backend = DummyCommander()
         else:
-            self.valve_backend = ADAC_Valves_ArduinoBackend(valve_kwargs)
+            self.valve_backend = ADAC_Valves_ArduinoBackend(**valve_kwargs)
         
         self.defined_sets = {}
 
@@ -312,7 +312,7 @@ class OdorCommander:
         self.MFCcmd_backend.setMFC(*args, **kwargs)
 
     def getMFC(self, *args, **kwargs):
-        self.MFCread_backend.getMFC(*args, **kwargs)
+        return self.MFCread_backend.getMFC(*args, **kwargs)
     
     # def valveCommand(*args, **kwargs):
     def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: str = None):
@@ -331,10 +331,18 @@ class OdorCommander:
     def defineSet(self, name: str, valves: Iterable ):
         self.defined_sets[name] = tuple(valves)
         
+    def setAnalogOut(self, *args, **kwargs):
+        self.MFCcmd_backend.setAnalogOut(*args, **kwargs)
+    
+    
 
 class Valves_NIDaqBackend:
     def __init__(self):
         ...
+        
+    def setAnalogOut(self, *args, **kwargs):
+        """make it clear that this isn't possible"""
+        raise InvalidCommandException("NI DAQ 6509 does NOT support analog or PWM out")
 
 
 
