@@ -1,3 +1,23 @@
+"""
+OdorCommander.py
+================
+
+Hardware abstraction layer for odor-delivery control, supporting mass flow
+controllers (MFCs), solenoid valves, and analog synchronization outputs across
+multiple backends:
+
+- `ADAC_MccBackend`: Measurement Computing USB DAQ devices (`mcculw`) for
+  analog I/O (`USB-3103` DAC, `USB-1208FS` ADC).
+- `ADAC_Valves_ArduinoBackend`: Singleton Arduino serial backend supporting
+  valves, MFCs, analog outputs, and a `'mock'` mode returning `DummyCommander`.
+- `Valves_NIDaqBackend`: Placeholder stub for NI-DAQ valve control.
+- `DummyCommander`: No-op mock backend for testing without hardware.
+- `OdorCommander`: Facade combining separate MFC-write, MFC-read, and valve
+  backends behind a unified interface.
+-----------------
+Written by Philippe Fischer, University of Sheffield, last checked 12/2026. MIT license
+"""
+
 import serial
 import serial.tools.list_ports
 import time
@@ -17,6 +37,7 @@ from typing import List, Tuple, Union
 
 
 class NotConnectedError(Exception):
+    """Raised when a required DAQ or Arduino hardware device cannot be found or opened."""
     pass
 
 class InvalidCommandException(Exception):
@@ -157,6 +178,7 @@ class ADAC_Valves_ArduinoBackend():
     _initialized = False
 
     def __new__(cls, *args):
+        """Return a `DummyCommander` if `'mock'` is passed, else the singleton."""
         # allow to create a dummy when "mock" is passed
         if 'mock' in args:
             return DummyCommander()
@@ -167,11 +189,15 @@ class ADAC_Valves_ArduinoBackend():
         return cls._instance
 
     def __init__(self, address=None, timeout_s=1.5, baud=38400, **consume_kwargs):
-
-        # test connection to MCC DAC and ADC boards for MFC control
-        # test connection to National Instruments board for valve control
-        # initialize both boards
-
+        """Configure the serial connection to the Arduino controller.
+        Args:
+            address (str, optional): Serial port path. If None, auto-detects an Arduino port.
+            timeout_s (float, optional): Serial read timeout in seconds.
+                Defaults to 1.5.
+            baud (int, optional): Serial baud rate. Defaults to 38400.
+        Raises:
+            NotConnectedError: If no Arduino is detected or the port cannot be opened.
+        """
 
         if self._initialized:
             self.serob.close()
@@ -192,16 +218,38 @@ class ADAC_Valves_ArduinoBackend():
             self.defined_sets = {}
 
     def _guess_Arduino_port(self):
+        """Return the device path of the first detected Arduino serial port.
+        Raises:
+            NotConnectedError: If no port reports `'Arduino'` in its manufacturer.
+        """
         po = serial.tools.list_ports.comports()
         arduport = tuple(filter(lambda p: 'Arduino' in p.manufacturer , po))
         if len(arduport) == 0:
             raise NotConnectedError('no Arduino detected')
         return arduport[0].device
+
     
     def defineSet(self, name: str, valves: Iterable ):
+        """Register a named tuple of valve pin numbers.
+        Args:
+            name (str): Logical name for the valve set.
+            valves (Iterable[int]): Pin numbers belonging to the set.
+        """
         self.defined_sets[name] = tuple(valves)
 
+
     def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: str = None):
+        """Send a `setValves` command over serial to switch one or more valves.
+
+        Args:
+            states (Iterable[int]): Binary valve states (0/1).
+            pins (Iterable[int], optional): Explicit pin numbers.
+            valveSet (str, optional): Name of a previously defined valve set.
+        Returns:
+            int: Number of bytes written to the serial port.
+        Raises:
+            ValueError: If `valveSet` is undefined or state/pin counts differ.
+        """
         with self:
             stateString = ''.join([str(int(s)) for s in states])
             if pins is not None:
@@ -222,6 +270,13 @@ class ADAC_Valves_ArduinoBackend():
         return r
     
     def getMFC(self, MFCno: int) -> float :
+        """Query an MFC reading from the Arduino over serial.
+
+        Args:
+            MFCno (int): MFC channel index.
+        Returns:
+            float: Parsed MFC value from the last response line.
+        """
         with self:
             # leftoverBuffer = self.serob.read_all()
             # print('leftover: ', leftoverBuffer)
@@ -235,22 +290,27 @@ class ADAC_Valves_ArduinoBackend():
             # print('in getMFC: ', MFCvalStr)
             MFCval = MFCvalStr.decode('utf8').strip()
         return float(MFCval)
+
     
     def setMFC(self, MFCno: int, val: float):
-        #  def SetPower(VChanX,Percent):
-        '''Set modulation voltage in % from 0 to 5V on a given channel - 100% = 5V'''
-        # Gain = 5. # ?
-        # Vout = UL.cbFromEngUnits(BoardNum, Gain, val ,0) # convert from % to volt, and from volt to bytes
-        # UL.cbAOut(BoardNum, self.channelMap[f'MFC{MFCno}'], Gain, Vout) 
-        ## LEGACY for comparison
+        """Set modulation voltage (0–5 V) on an MFC channel via serial.
+        Args:
+            MFCno (int): MFC channel index.
+            val (float): Target voltage value.
+        """
         with self:
             self.serob.write(f'setMFC {int(MFCno)} {float(val):.3f}\n'.encode())
     
     #def setAnalogOut(self, pinNo: (int,Iterable), volt: (float,Iterable)):
     def setAnalogOut(self, pinNo, volt):
+        """Write one or more analog output voltages over serial.
+            pinNo (int | Iterable[int]): Pin number(s) to update.
+            volt (float | Iterable[float]): Corresponding voltage value(s).
+        Raises:
+            InvalidCommandException: If pin and voltage counts do not match.
+        """
         if not isinstance(pinNo, Iterable):
             pinNo = (int(pinNo), )
-        if not isinstance(volt, Iterable):
             volt = (float(volt), )
         if not len(pinNo)==len(volt):
             raise InvalidCommandException("number of pins and volts don't match")
@@ -260,6 +320,7 @@ class ADAC_Valves_ArduinoBackend():
 
     # context manager causes problems because opening connection sends 0xfe,0xfe bytes that Arduino doesn't handle
     def __enter__(self):
+        """Open the serial port for a command transaction and return `self.serob`."""
         if not self.serob.is_open:
             self.serob.open()
             time.sleep(0.002)
@@ -268,6 +329,7 @@ class ADAC_Valves_ArduinoBackend():
         return self.serob
     
     def __exit__(self,*args):
+        """Flush any buffered debug output and close the serial port."""
         time.sleep(0.05)
         if self.serob.in_waiting:
             print(b'in __exit__: '+ self.serob.read_all())
@@ -347,13 +409,19 @@ class Valves_NIDaqBackend:
 
 
 class DummyCommander():
+    """No-operation mock commander implementing the odor-delivery backend interface."""
     def __init__(self):
+        """Initialize the dummy commander."""
         pass
     def valveCommand(self,*args,**kwargs):
+        """Ignore valve commands in mock mode."""
         pass
     def getMFC(self,MFCno):
+        """Return a synthetic MFC reading (``float(MFCno) + 0.1``)."""
         return float(MFCno)+0.1
     def setMFC(self,*args):
+        """Ignore MFC setpoint commands in mock mode."""
         pass
     def setAnalogOut(self, *args):
+        """Ignore analog output commands in mock mode."""
         pass
