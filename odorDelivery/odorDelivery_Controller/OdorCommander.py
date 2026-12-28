@@ -41,13 +41,17 @@ class NotConnectedError(Exception):
     pass
 
 class InvalidCommandException(Exception):
+    """Raised when an invalid hardware command or mismatched pin/value length is provided."""
     pass
 
 class MccHardwareError(Exception):
+    """Raised when Measurement Computing DAQ discovery or capability validation fails."""
     pass
 
 
+
 class ADAC_MccBackend:
+    """Backend for Measurement Computing USB DAC/ADC boards via `mcculw`."""
     # numbers arbitrary but necessary
     ADC_BOARD_NUMBER = 0 
     DAC_BOARD_NUMBER = 1
@@ -57,6 +61,10 @@ class ADAC_MccBackend:
 
     @classmethod
     def discover_devices(cls) -> List[str]:
+        """Query and print all connected USB Measurement Computing DAQ devices.
+        Returns:
+            list: Inventory descriptors returned by `ul.get_daq_device_inventory`.
+        """
         ul.ignore_instacal()
         devices = ul.get_daq_device_inventory(InterfaceType.USB)
         print('Found', len(devices), 'DAQ device(s):')
@@ -64,7 +72,18 @@ class ADAC_MccBackend:
             print('found ', device.product_name, ' (', device.unique_id, ') - ','Device ID = ', device.product_id, sep='')
         return devices
 
-    def __init__(self, device_name: str, device_type: Union['DAC','ADC'] = ""):
+
+    def __init__(self, device_name: str, device_type: str = ""):
+        """Initialize and validate an MCC USB DAQ device by product name.
+        Args:
+            device_name (str): Exact product name reported by `mcculw`
+                (e.g., `'USB-3103'` or `'USB-1208FS'`).
+            device_type (str, optional): Explicit `'DAC'` or `'ADC'` override.
+                Defaults to `""` (inferred from `device_types`).
+        Raises:
+            MccHardwareError: If no DAQ devices are found or the device lacks the expected analog I/O capability.
+            NotConnectedError: If ``device_name`` is not present in the USB inventory.
+        """
         # when problems occur such as device not found, check (and use) InstaCal, which will write a "\cb.cfg" file  that saves a list of installed MCC devices 
         # manual configureation
         self.board_number = None
@@ -73,7 +92,7 @@ class ADAC_MccBackend:
             return
         if not device_name in self.device_types and not device_type in ('DAC','ADC'):
             print("unknown if ADC or DAC type, setting to 'unknown' type")
-            new_board_number = BOARD_NUMBERS['unknown']
+            new_board_number = self.BOARD_NUMBERS['unknown']
         elif device_type == 'DAC':
             new_board_number = self.DAC_BOARD_NUMBER
         elif device_type == 'ADC':
@@ -135,8 +154,13 @@ class ADAC_MccBackend:
 
 
     def setMFC(self, MFCno: int, voltage: float):
-        """takes a single value for MFC (=channel) number and voltage. Sets the DAC device to output the specified voltage.
-        In the future, thsi could be improved to allow handing a sequence of channels and voltage values (and use ul.a_out_scan)
+        """Set the DAC output voltage for a single MFC channel.
+
+        In the future, this could be improved to accept a sequence of channels and voltages via ``ul.a_out_scan``.
+
+        Args:
+            MFCno (int): Analog output channel number.
+            voltage (float): Target output voltage in engineering units.
         """
         value_int = ul.from_eng_units(self.board_number, self.analog_out_range, voltage) #need to test if this is necessary: function reference and example for v_out contradicting
         ul.v_out(self.BOARD_NUMBERS['DAC'], MFCno, self.analog_out_range, value_int)
@@ -145,6 +169,12 @@ class ADAC_MccBackend:
         return
 
     def getMFC(self, channelNo: int) -> float :
+        """Read the voltage from an ADC MFC input channel.
+        Args:
+            channelNo (int): Analog input channel number.
+        Returns:
+            float: Sampled input voltage.
+        """
         read = ul.v_in(self.BOARD_NUMBERS['ADC'], channelNo, self.analog_in_range)
         # Get a value from the device
         if self.ai_info.resolution <= 16:
@@ -164,16 +194,19 @@ class ADAC_MccBackend:
         # self.dac.configure(output_bits=8, frequency=44100)
     
     def release(self):
+        """Release the underlying `mcculw` DAQ device handle."""
         ul.release_daq_device(self.board_number)
         self.board_number = None
 
     def __del__(self):
+        """Release the DAQ device on garbage collection if still allocated."""  
         if self.board_number:
             self.release()
 
 
 
 class ADAC_Valves_ArduinoBackend():
+    """Singleton Arduino serial backend for valves, MFCs, and analog outputs."""
     _instance = None
     _initialized = False
 
@@ -268,6 +301,7 @@ class ADAC_Valves_ArduinoBackend():
             # print(f'setValves {valveStr} {stateString}')
             r = self.serob.write(f'setValves {valveStr} {stateString}\n'.encode('ascii'))
         return r
+
     
     def getMFC(self, MFCno: int) -> float :
         """Query an MFC reading from the Arduino over serial.
@@ -304,6 +338,7 @@ class ADAC_Valves_ArduinoBackend():
     #def setAnalogOut(self, pinNo: (int,Iterable), volt: (float,Iterable)):
     def setAnalogOut(self, pinNo, volt):
         """Write one or more analog output voltages over serial.
+        Args:
             pinNo (int | Iterable[int]): Pin number(s) to update.
             volt (float | Iterable[float]): Corresponding voltage value(s).
         Raises:
@@ -343,8 +378,20 @@ class ADAC_Valves_ArduinoBackend():
 
 
 class OdorCommander:
+    """Facade combining MFC output, MFC input, and valve control backends."""
+
     def __init__(self, voltOut_kwargs={}, voltIn_kwargs={}, valve_kwargs={}):
-        """accepted kwargs for voltIn, voltOut, and valve are those laid out in MCU_interface (right now that is MCU_type and address)"""
+        """Initialize MFC and valve backends from configuration dictionaries.
+
+        Accepted kwargs for ``voltIn``, ``voltOut``, and ``valve`` are those
+        defined in `MCU_interface` (currently ``MCU_type`` and ``address``).
+        Args:
+            voltOut_kwargs (dict, optional): Backend selector/args for MFC writes.
+            voltIn_kwargs (dict, optional): Backend selector/args for MFC reads.
+            valve_kwargs (dict, optional): Backend selector/args for valve control.
+        Raises:
+            NotImplementedError: If `'MCC'` is requested for valve control.
+        """
         if "MCC" in voltOut_kwargs.values():
             self.MFCcmd_backend = ADAC_MccBackend(device_name='USB-3103')
         elif "DUMMY" in voltOut_kwargs.values():
@@ -370,14 +417,30 @@ class OdorCommander:
         
         self.defined_sets = {}
 
+
     def setMFC(self, *args, **kwargs):
+        """Forward an MFC setpoint command to `self.MFCcmd_backend`."""
         self.MFCcmd_backend.setMFC(*args, **kwargs)
 
+
     def getMFC(self, *args, **kwargs):
+        """Forward an MFC read query to `self.MFCread_backend`."""
         return self.MFCread_backend.getMFC(*args, **kwargs)
+
     
     # def valveCommand(*args, **kwargs):
     def valveCommand(self, states: Iterable, *_, pins: Iterable = None, valveSet: str = None):
+        """Validate pin/state counts and forward a valve command to `self.valve_backend`.
+
+        Args:
+            states (Iterable[int]): Binary valve states.
+            pins (Iterable[int], optional): Explicit pin numbers.
+            valveSet (str, optional): Name of a previously defined valve set.
+        Returns:
+            Result returned by `self.valve_backend.valveCommand`.
+        Raises:
+            ValueError: If `valveSet` is undefined or state/pin counts differ.
+        """
         if pins is not None:
             if len(states) != len(pins):
                 raise ValueError(f'mismatch between number of states and pins. #states {len(states)}, #pins {len(pins)}')
@@ -390,16 +453,25 @@ class OdorCommander:
         r = self.valve_backend.valveCommand(states, pins=pins)
         return r
 
+
     def defineSet(self, name: str, valves: Iterable ):
+        """Register a named tuple of valve pin numbers on this commander.
+        Args:
+            name (str): Logical name for the valve set.
+            valves (Iterable[int]): Pin numbers belonging to the set.
+        """
         self.defined_sets[name] = tuple(valves)
-        
+
+
     def setAnalogOut(self, *args, **kwargs):
         self.MFCcmd_backend.setAnalogOut(*args, **kwargs)
     
     
 
 class Valves_NIDaqBackend:
+    """Placeholder backend for National Instruments DAQ valve control."""
     def __init__(self):
+        """Initialize the NI-DAQ valve backend (not yet implemented)."""
         ...
         
     def setAnalogOut(self, *args, **kwargs):
