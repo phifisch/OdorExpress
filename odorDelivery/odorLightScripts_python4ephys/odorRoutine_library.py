@@ -1,3 +1,24 @@
+"""
+odorRoutine_library.py
+======================
+
+Library of reusable odor-delivery routines registered in the shared
+`subroutines` dictionary.
+
+On import, this module:
+    1. Instantiates a default `OdorCommander` (falling back to mock mode on
+       any exception).
+    2. Defines fast-valve and shutdown routines: `'On'`, `'Off1'`, `'Off2'`,
+       `'CleanFastValves'`, and `'CloseAll'`.
+    3. Generates vial-preparation routines (`'Vial1prep'` through `'Vial9prep'`)
+       that open the corresponding vial, block, and control valves.
+    4. Provides `map_vial2voltage` and `create_vialPulses_routines` for
+       building synchronized odor-pulse routines.
+
+-----------------
+Written by Philippe Fischer, University of Sheffield, last checked 12/2026. MIT license
+"""
+
 # from routineProgrammer import Routine
 # from ..OdorCommander import OdorCommander
 # from ..ArenaCommander import ArenaCommander
@@ -15,8 +36,15 @@ except:
 
 
 
-def map_vial2voltage(vilaNo: int):
-    return 3.+((vv-1)*0.25)
+def map_vial2voltage(vialNo: int):
+    """Map a 1-based vial number to its analog synchronization voltage.
+    Computes ``3.0 + ((vial_number - 1) * 0.25)`` volts.
+    Args:
+        vilaNo (int): 1-based vial index (1–9)
+    Returns:
+        float: Synchronization voltage corresponding to the vial.
+    """
+    return 3.+((vialNo-1)*0.25)
 
 
 on_routine = Routine(odorComm, None)
@@ -54,14 +82,28 @@ for vv in range(9):
 
 
 def create_vialPulses_routines(pulse_length_s: float, pause_before_odor_s: float = 0., odorComm: OdorCommander = None, arenaComm: ArenaCommander = None):
-    """creates routines for administering odor pulses for (all) 9 vials. 
-    Takes pulse_length and pause_length before odor in seconds, and if no OdorCommander and ArenaCommander is given, it will try a default instantiation"""
+    """Create odor-pulse routines for administering odor pulses for (all) 9 vials in `subroutines`.
+    Takes pulse_length and pause_length before odor in seconds, and if no OdorCommander and ArenaCommander is given, it will try a default instantiation.
+
+    For each vial ``1..9``, builds a routine that calls ``Vial{i}prep``, waits ``pause_before_odor_s`` seconds, 
+    sets the `'OdorSynch'` analog output to the vial's sync voltage, 
+    calls `'On'`, waits ``pulse_length_s`` seconds,
+    calls `'Off1'`, and resets `'OdorSynch'` to ``0.0``.
+
+    Args:
+        pulse_length_s (float): Duration of the odor pulse in seconds.
+        pause_before_odor_s (float, optional): Delay between vial preparation and pulse onset in seconds. Defaults to 0.0.
+        odorComm (OdorCommander, optional): Odor hardware interface. If ``odorComm`` is None, default instance is created.
+        arenaComm (ArenaCommander, optional): Arena hardware interface. If
+            None, default instances of `ArenaCommander` is instantiated.
+    """
     if arenaComm is None:
         arenaComm = ArenaCommander()
+    if odorComm is None:
         odorComm = OdorCommander()
     # create routines to give an odor pulse for each vial
     for vv in range(9):
-        vialPulse = Routine(OdorCommander, ArenaCommander())
+        vialPulse = Routine(odorComm, arenaComm())
         vialPulse.add_subroutineCall(f'Vial{vv+1}prep')
         vialPulse.add_pause(pause_before_odor_s)
         vialPulse.add_analogOut(pinSets['OdorSynch'], map_vial2voltage(vv+1))
@@ -69,11 +111,14 @@ def create_vialPulses_routines(pulse_length_s: float, pause_before_odor_s: float
         vialPulse.add_pause(pulse_length_s)
         vialPulse.add_subroutineCall('Off1')
         vialPulse.add_analogOut(pinSets['OdorSynch'], 0.)
-        subroutines[f'Vial{vv+1}pulse']
+        subroutines[f'Vial{vv+1}pulse'] = vialPulse
 
 
 
 """
+# THE CODE ABOVE IS THE EQUIVALENT OF THE CODE BELOW, WHICH IS SIMPLY MORE EXPLICIT
+##########
+
 vial1_routine = Routine(OdorCommander(), None)
 vial1_routine.add_valveCommand(pinSets['Vials'], (1,0,0,0,0,0,0,0,0))
 vial1_routine.add_valveCommand(pinSets['Block'], (1,0,0,0,0,0,0,0,0))
